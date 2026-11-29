@@ -32,6 +32,7 @@
 #include "apps_local/power/PowerMenuActivity.h"
 #include "apps_local/reading/ReadingStatsActivity.h"
 #include "apps_local/tools/QuickMenuStore.h"
+#include "apps_local/tools/QuickSettingsConfigActivity.h"
 #include "apps_local/ui/PixelMenuTheme.h"
 #include "apps_local/ui/QuickActionSupport.h"
 #include "apps_local/ui/QuickSettingsDirtyRegion.h"
@@ -98,6 +99,14 @@ void FrontlightPanelActivity::onEnter() {
         auto* self = static_cast<FrontlightPanelActivity*>(user);
         self->app.clearTapFlash();
         self->openBluetoothSettings();
+      },
+      this);
+  app.on(
+      quickui::Customize,
+      [](const fui::ActionEvent&, void* user) {
+        auto* self = static_cast<FrontlightPanelActivity*>(user);
+        self->app.clearTapFlash();
+        self->openQuickSettingsConfig();
       },
       this);
   app.setScreen(&FrontlightPanelActivity::panelScreen, this);
@@ -463,6 +472,24 @@ void FrontlightPanelActivity::openBluetoothSettings() {
     return;
   }
   startActivityForResult(std::move(next), [this](const ActivityResult&) { close(); });
+}
+
+void FrontlightPanelActivity::openQuickSettingsConfig() {
+  persistLightSettings();
+  auto next = makeUniqueNoThrow<QuickSettingsConfigActivity>(renderer, mappedInput);
+  if (!next) {
+    LOG_ERR("QUICK", "OOM: quick settings config");
+    return;
+  }
+  startActivityForResult(std::move(next), [this](const ActivityResult&) {
+    RenderLock lock;
+    syncLightState(true);
+    renderer.clearScreen();
+    panelBottom = 0;
+    backdropPainted = false;
+    resetUi();
+    requestUpdate();
+  });
 }
 
 void FrontlightPanelActivity::toggleWifi() {

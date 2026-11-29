@@ -152,7 +152,7 @@ inline const StoreItem kStoreItems[] = {
   {
     "focus", "FOCUS", "Tập Trung",
     "Projects, tasks and focus timer", "Dự án, công việc và đồng hồ tập trung",
-    StoreCategory::Apps, "/apps", "focus.elf", 157312, "153.6 KB", true
+    StoreCategory::Apps, "/apps", "focus.elf", 157316, "153.6 KB", true
   },
   {
     "instapaper", "INSTAPAPER", "Instapaper",
@@ -347,117 +347,117 @@ inline const StoreItem kStoreItems[] = {
   {
     "lang-vi", "VIETNAMESE", "Tiếng Việt",
     "Vietnamese interface language", "Gói ngôn ngữ giao diện tiếng Việt",
-    StoreCategory::Languages, "/languages", "vi.cplang", 426183, "416.2 KB", true, true
+    StoreCategory::Languages, "/languages", "vi.cplang", 426243, "416.3 KB", true, true
   },
   {
     "lang-ar", "ARABIC", "Tiếng Ả Rập",
     "Arabic interface language", "Gói ngôn ngữ giao diện tiếng Ả Rập",
-    StoreCategory::Languages, "/languages", "ar.cplang", 451688, "441.1 KB", true, true
+    StoreCategory::Languages, "/languages", "ar.cplang", 451763, "441.2 KB", true, true
   },
   {
     "lang-az", "AZERBAIJANI", "Tiếng Azerbaijan",
     "Azerbaijani interface language", "Gói ngôn ngữ giao diện tiếng Azerbaijan",
-    StoreCategory::Languages, "/languages", "az.cplang", 380222, "371.3 KB", true, true
+    StoreCategory::Languages, "/languages", "az.cplang", 380279, "371.4 KB", true, true
   },
   {
     "lang-be", "BELARUSIAN", "Tiếng Belarus",
     "Belarusian interface language", "Gói ngôn ngữ giao diện tiếng Belarus",
-    StoreCategory::Languages, "/languages", "be.cplang", 529651, "517.2 KB", true, true
+    StoreCategory::Languages, "/languages", "be.cplang", 529743, "517.3 KB", true, true
   },
   {
     "lang-bs", "BOSNIAN", "Tiếng Bosnia",
     "Bosnian interface language", "Gói ngôn ngữ giao diện tiếng Bosnia",
-    StoreCategory::Languages, "/languages", "bs.cplang", 339419, "331.5 KB", true, true
+    StoreCategory::Languages, "/languages", "bs.cplang", 339478, "331.5 KB", true, true
   },
   {
     "lang-bg", "BULGARIAN", "Tiếng Bulgaria",
     "Bulgarian interface language", "Gói ngôn ngữ giao diện tiếng Bulgaria",
-    StoreCategory::Languages, "/languages", "bg.cplang", 549365, "536.5 KB", true, true
+    StoreCategory::Languages, "/languages", "bg.cplang", 549454, "536.6 KB", true, true
   },
   {
     "lang-ca", "CATALAN", "Tiếng Catalunya",
     "Catalan interface language", "Gói ngôn ngữ giao diện tiếng Catalunya",
-    StoreCategory::Languages, "/languages", "ca.cplang", 360493, "352.0 KB", true, true
+    StoreCategory::Languages, "/languages", "ca.cplang", 360555, "352.1 KB", true, true
   },
   {
     "lang-zh-cn", "CHINESE (SIMPLIFIED)", "Tiếng Trung (Giản thể)",
     "Simplified Chinese interface language", "Gói ngôn ngữ giao diện tiếng Trung giản thể",
-    StoreCategory::Languages, "/languages", "zh-CN.cplang", 321127, "313.6 KB", true, true
+    StoreCategory::Languages, "/languages", "zh-CN.cplang", 321171, "313.6 KB", true, true
   },
   {
     "lang-zh-tw", "CHINESE (TRADITIONAL)", "Tiếng Trung (Phồn thể)",
     "Traditional Chinese interface language", "Gói ngôn ngữ giao diện tiếng Trung phồn thể",
-    StoreCategory::Languages, "/languages", "zh-TW.cplang", 321269, "313.7 KB", true, true
+    StoreCategory::Languages, "/languages", "zh-TW.cplang", 321313, "313.8 KB", true, true
   },
   {
     "lang-cs", "CZECH", "Tiếng Séc",
     "Czech interface language", "Gói ngôn ngữ giao diện tiếng Séc",
-    StoreCategory::Languages, "/languages", "cs.cplang", 353808, "345.5 KB", true, true
+    StoreCategory::Languages, "/languages", "cs.cplang", 353863, "345.6 KB", true, true
   },
   {
     "lang-da", "DANISH", "Tiếng Đan Mạch",
     "Danish interface language", "Gói ngôn ngữ giao diện tiếng Đan Mạch",
-    StoreCategory::Languages, "/languages", "da.cplang", 338742, "330.8 KB", true, true
+    StoreCategory::Languages, "/languages", "da.cplang", 338798, "330.9 KB", true, true
   },
   {
     "lang-nl", "DUTCH", "Tiếng Hà Lan",
     "Dutch interface language", "Gói ngôn ngữ giao diện tiếng Hà Lan",
-    StoreCategory::Languages, "/languages", "nl.cplang", 358783, "350.4 KB", true, true
+    StoreCategory::Languages, "/languages", "nl.cplang", 358841, "350.4 KB", true, true
   },
   {
     "lang-fi", "FINNISH", "Tiếng Phần Lan",
     "Finnish interface language", "Gói ngôn ngữ giao diện tiếng Phần Lan",
-    StoreCategory::Languages, "/languages", "fi.cplang", 348486, "340.3 KB", true, true
+    StoreCategory::Languages, "/languages", "fi.cplang", 348537, "340.4 KB", true, true
   },
   {
     "lang-fr", "FRENCH", "Tiếng Pháp",
     "French interface language", "Gói ngôn ngữ giao diện tiếng Pháp",
-    StoreCategory::Languages, "/languages", "fr.cplang", 378109, "369.2 KB", true, true
+    StoreCategory::Languages, "/languages", "fr.cplang", 378161, "369.3 KB", true, true
   },
   {
     "lang-de", "GERMAN", "Tiếng Đức",
     "German interface language", "Gói ngôn ngữ giao diện tiếng Đức",
-    StoreCategory::Languages, "/languages", "de.cplang", 386277, "377.2 KB", true, true
+    StoreCategory::Languages, "/languages", "de.cplang", 386329, "377.3 KB", true, true
   },
   {
     "lang-he", "HEBREW", "Tiếng Do Thái",
     "Hebrew interface language", "Gói ngôn ngữ giao diện tiếng Do Thái",
-    StoreCategory::Languages, "/languages", "he.cplang", 420468, "410.6 KB", true, true
+    StoreCategory::Languages, "/languages", "he.cplang", 420532, "410.7 KB", true, true
   },
   {
     "lang-hu", "HUNGARIAN", "Tiếng Hungary",
     "Hungarian interface language", "Gói ngôn ngữ giao diện tiếng Hungary",
-    StoreCategory::Languages, "/languages", "hu.cplang", 377507, "368.7 KB", true, true
+    StoreCategory::Languages, "/languages", "hu.cplang", 377566, "368.7 KB", true, true
   },
   {
     "lang-id", "INDONESIAN", "Tiếng Indonesia",
     "Indonesian interface language", "Gói ngôn ngữ giao diện tiếng Indonesia",
-    StoreCategory::Languages, "/languages", "id.cplang", 356430, "348.1 KB", true, true
+    StoreCategory::Languages, "/languages", "id.cplang", 356479, "348.1 KB", true, true
   },
   {
     "lang-it", "ITALIAN", "Tiếng Ý",
     "Italian interface language", "Gói ngôn ngữ giao diện tiếng Ý",
-    StoreCategory::Languages, "/languages", "it.cplang", 365909, "357.3 KB", true, true
+    StoreCategory::Languages, "/languages", "it.cplang", 365963, "357.4 KB", true, true
   },
   {
     "lang-ja", "JAPANESE", "Tiếng Nhật",
     "Japanese interface language", "Gói ngôn ngữ giao diện tiếng Nhật",
-    StoreCategory::Languages, "/languages", "ja.cplang", 427931, "417.9 KB", true, true
+    StoreCategory::Languages, "/languages", "ja.cplang", 427987, "418.0 KB", true, true
   },
   {
     "lang-kk", "KAZAKH", "Tiếng Kazakh",
     "Kazakh interface language", "Gói ngôn ngữ giao diện tiếng Kazakh",
-    StoreCategory::Languages, "/languages", "kk.cplang", 542400, "529.7 KB", true, true
+    StoreCategory::Languages, "/languages", "kk.cplang", 542499, "529.8 KB", true, true
   },
   {
     "lang-lt", "LITHUANIAN", "Tiếng Litva",
     "Lithuanian interface language", "Gói ngôn ngữ giao diện tiếng Litva",
-    StoreCategory::Languages, "/languages", "lt.cplang", 363230, "354.7 KB", true, true
+    StoreCategory::Languages, "/languages", "lt.cplang", 363284, "354.8 KB", true, true
   },
   {
     "lang-nb", "NORWEGIAN", "Tiếng Na Uy",
     "Norwegian interface language", "Gói ngôn ngữ giao diện tiếng Na Uy",
-    StoreCategory::Languages, "/languages", "nb.cplang", 336543, "328.7 KB", true, true
+    StoreCategory::Languages, "/languages", "nb.cplang", 336599, "328.7 KB", true, true
   },
   {
     "lang-ook", "ORANGUTAN", "Tiếng Đười ươi (Ook)",
@@ -467,72 +467,72 @@ inline const StoreItem kStoreItems[] = {
   {
     "lang-fa", "PERSIAN", "Tiếng Ba Tư",
     "Persian interface language", "Gói ngôn ngữ giao diện tiếng Ba Tư",
-    StoreCategory::Languages, "/languages", "fa.cplang", 492027, "480.5 KB", true, true
+    StoreCategory::Languages, "/languages", "fa.cplang", 492087, "480.6 KB", true, true
   },
   {
     "lang-pl", "POLISH", "Tiếng Ba Lan",
     "Polish interface language", "Gói ngôn ngữ giao diện tiếng Ba Lan",
-    StoreCategory::Languages, "/languages", "pl.cplang", 357768, "349.4 KB", true, true
+    StoreCategory::Languages, "/languages", "pl.cplang", 357826, "349.4 KB", true, true
   },
   {
     "lang-pt-br", "PORTUGUESE (BRAZIL)", "Tiếng Bồ Đào Nha (Brazil)",
     "Brazilian Portuguese interface language", "Gói ngôn ngữ tiếng Bồ Đào Nha (Brazil)",
-    StoreCategory::Languages, "/languages", "pt-BR.cplang", 357305, "348.9 KB", true, true
+    StoreCategory::Languages, "/languages", "pt-BR.cplang", 357362, "349.0 KB", true, true
   },
   {
     "lang-pt-pt", "PORTUGUESE (PORTUGAL)", "Tiếng Bồ Đào Nha (Bồ Đào Nha)",
     "European Portuguese interface language", "Gói ngôn ngữ tiếng Bồ Đào Nha (Bồ Đào Nha)",
-    StoreCategory::Languages, "/languages", "pt-PT.cplang", 357953, "349.6 KB", true, true
+    StoreCategory::Languages, "/languages", "pt-PT.cplang", 358015, "349.6 KB", true, true
   },
   {
     "lang-ro", "ROMANIAN", "Tiếng Romania",
     "Romanian interface language", "Gói ngôn ngữ giao diện tiếng Romania",
-    StoreCategory::Languages, "/languages", "ro.cplang", 367327, "358.7 KB", true, true
+    StoreCategory::Languages, "/languages", "ro.cplang", 367389, "358.8 KB", true, true
   },
   {
     "lang-ru", "RUSSIAN", "Tiếng Nga",
     "Russian interface language", "Gói ngôn ngữ giao diện tiếng Nga",
-    StoreCategory::Languages, "/languages", "ru.cplang", 534618, "522.1 KB", true, true
+    StoreCategory::Languages, "/languages", "ru.cplang", 534704, "522.2 KB", true, true
   },
   {
     "lang-sk", "SLOVAK", "Tiếng Slovakia",
     "Slovak interface language", "Gói ngôn ngữ giao diện tiếng Slovakia",
-    StoreCategory::Languages, "/languages", "sk.cplang", 355711, "347.4 KB", true, true
+    StoreCategory::Languages, "/languages", "sk.cplang", 355767, "347.4 KB", true, true
   },
   {
     "lang-sl", "SLOVENIAN", "Tiếng Slovenia",
     "Slovenian interface language", "Gói ngôn ngữ giao diện tiếng Slovenia",
-    StoreCategory::Languages, "/languages", "sl.cplang", 336906, "329.0 KB", true, true
+    StoreCategory::Languages, "/languages", "sl.cplang", 336965, "329.1 KB", true, true
   },
   {
     "lang-es", "SPANISH", "Tiếng Tây Ban Nha",
     "Spanish interface language", "Gói ngôn ngữ giao diện tiếng Tây Ban Nha",
-    StoreCategory::Languages, "/languages", "es.cplang", 372320, "363.6 KB", true, true
+    StoreCategory::Languages, "/languages", "es.cplang", 372364, "363.6 KB", true, true
   },
   {
     "lang-sv", "SWEDISH", "Tiếng Thụy Điển",
     "Swedish interface language", "Gói ngôn ngữ giao diện tiếng Thụy Điển",
-    StoreCategory::Languages, "/languages", "sv.cplang", 346114, "338.0 KB", true, true
+    StoreCategory::Languages, "/languages", "sv.cplang", 346171, "338.1 KB", true, true
   },
   {
     "lang-th", "THAI", "Tiếng Thái",
     "Thai interface language", "Gói ngôn ngữ giao diện tiếng Thái",
-    StoreCategory::Languages, "/languages", "th.cplang", 682918, "666.9 KB", true, true
+    StoreCategory::Languages, "/languages", "th.cplang", 683025, "667.0 KB", true, true
   },
   {
     "lang-tr", "TURKISH", "Tiếng Thổ Nhĩ Kỳ",
     "Turkish interface language", "Gói ngôn ngữ giao diện tiếng Thổ Nhĩ Kỳ",
-    StoreCategory::Languages, "/languages", "tr.cplang", 364786, "356.2 KB", true, true
+    StoreCategory::Languages, "/languages", "tr.cplang", 364836, "356.3 KB", true, true
   },
   {
     "lang-uk", "UKRAINIAN", "Tiếng Ukraina",
     "Ukrainian interface language", "Gói ngôn ngữ giao diện tiếng Ukraina",
-    StoreCategory::Languages, "/languages", "uk.cplang", 523105, "510.8 KB", true, true
+    StoreCategory::Languages, "/languages", "uk.cplang", 523193, "510.9 KB", true, true
   },
   {
     "lang-ca-valencia", "VALENCIAN", "Tiếng Valencia",
     "Valencian interface language", "Gói ngôn ngữ giao diện tiếng Valencia",
-    StoreCategory::Languages, "/languages", "ca-valencia.cplang", 360471, "352.0 KB", true, true
+    StoreCategory::Languages, "/languages", "ca-valencia.cplang", 360534, "352.1 KB", true, true
   },
   // Resource packs (ResourcePacks.generated.h). Sizes are the whole pack.
   {

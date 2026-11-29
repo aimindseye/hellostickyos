@@ -33,38 +33,38 @@ void WhatsNewActivity::onEnter() {
   const bool isVi = isViText();
 
   if (isVi) {
-    rowLabels_[0] = "1. Tùy biến Quick Settings (tối đa 3 hàng / 12 mục)";
-    rowSubtitles_[0] = "Cài đặt > Hiển thị > Quick Settings: ẩn/hiện, xếp vị trí";
+    rowLabels_[0] = "1. Nút Adjust ngay dưới góc phải Quick Settings";
+    rowSubtitles_[0] = "Nhấn icon thanh trượt cạnh nút đóng để vào thẳng trang tùy biến";
 
-    rowLabels_[1] = "2. Chuyển mục Home Menu & +Game/+App lên Quick Settings";
-    rowSubtitles_[1] = "Files, Thư viện, Reading Stats, Transfer, Read Later, Plugins";
+    rowLabels_[1] = "2. Đồng bộ icon Quick Settings với toàn hệ thống";
+    rowSubtitles_[1] = "Khớp icon Plugin, App Store, Send file, Games, Apps, USB...";
 
-    rowLabels_[2] = "3. Sửa nhãn BLUETOOTH, Screenshot & icon Night Mode";
-    rowSubtitles_[2] = "Hiển thị BLUETOOTH/Screenshot chuẩn, đồng bộ icon Trắng/Đen";
+    rowLabels_[2] = "3. Hiển thị Nhiệt độ & Độ ẩm (SHT40)";
+    rowSubtitles_[2] = "Xem nhiệt độ/độ ẩm trên Clock và toàn bộ màn hình chờ (Sleep)";
 
-    rowLabels_[3] = "4. Đủ 38 ngôn ngữ trên App Store & chỉ báo vuốt cạnh";
-    rowSubtitles_[3] = "Tải gói ngôn ngữ trên App Store, sửa màn đen đọc sách AA";
+    rowLabels_[3] = "4. Tùy biến Quick Settings tối đa 3 hàng / 12 mục";
+    rowSubtitles_[3] = "Đưa mục Home Menu & tối đa 4 lối tắt +Game/+App lên panel";
 
-    rowLabels_[4] = "5. Hỗ trợ mở thẳng Plugins/Game/App từ bảng kéo xuống";
-    rowSubtitles_[4] = "Thêm lối tắt +Add Game / +Add App ngay trong Quick Settings";
+    rowLabels_[4] = "5. Đủ 38 ngôn ngữ trên App Store & chỉ báo vuốt cạnh";
+    rowSubtitles_[4] = "Tải gói ngôn ngữ trên App Store, sửa màn đen đọc sách AA";
 
     rowLabels_[5] = "Đóng & tiếp tục sử dụng";
     rowSubtitles_[5] = "Chạm hoặc bấm Confirm để vào trang chủ";
   } else {
-    rowLabels_[0] = "1. Customizable Quick Settings (up to 3 rows / 12 tiles)";
-    rowSubtitles_[0] = "Settings > Display > Quick Settings: show/hide and reorder";
+    rowLabels_[0] = "1. Direct Adjust button in Quick Settings";
+    rowSubtitles_[0] = "Tap the bottom-right sliders icon to customize Quick Settings";
 
-    rowLabels_[1] = "2. Move Home items & Game/App shortcuts to Quick Settings";
-    rowSubtitles_[1] = "Reading Stats, File Transfer, Read Later, Plugins, +Add Game/App";
+    rowLabels_[1] = "2. Unified Quick Settings icons";
+    rowSubtitles_[1] = "Synced Plugins, App Store, File Transfer, Home & USB icons";
 
-    rowLabels_[2] = "3. Clean BLUETOOTH & Screenshot captions";
-    rowSubtitles_[2] = "Fixed BluetoothOff/TAKE SCREENSHOT labels & Contrast icon";
+    rowLabels_[2] = "3. SHT40 Temperature & Humidity display";
+    rowSubtitles_[2] = "Live °C & % shown in Clock and across all Sleep screens";
 
-    rowLabels_[3] = "4. All 38 App Store languages & edge-swipe indicator";
-    rowSubtitles_[3] = "Full language packs, Boox-style swipe tab, AA EPUB black fix";
+    rowLabels_[3] = "4. 3-row / 12-tile Quick Settings customization";
+    rowSubtitles_[3] = "Pin Home items & up to 4 Game/App shortcuts to Quick Settings";
 
-    rowLabels_[4] = "5. Direct launch for pinned Games, Apps & Plugins";
-    rowSubtitles_[4] = "Add up to 4 pinned Game/App tiles to Quick Settings";
+    rowLabels_[4] = "5. All 38 App Store languages & edge-swipe indicator";
+    rowSubtitles_[4] = "Full language packs, Boox-style swipe tab, AA EPUB black fix";
 
     rowLabels_[5] = "Done & continue";
     rowSubtitles_[5] = "Tap or press Confirm to enter Home screen";

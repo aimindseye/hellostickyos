@@ -296,7 +296,7 @@ void QuickSettingsConfigActivity::provideRow(void* context, const uint16_t index
         }
       }
     }
-    row.icon = freeink::ui::bitmapFromIcon(appIcon ? *appIcon : quickui::icon(id));
+    row.icon = freeink::ui::bitmapFromIcon(appIcon ? *appIcon : quickui::icon(id, true, false, self.plugins));
     return;
   }
 

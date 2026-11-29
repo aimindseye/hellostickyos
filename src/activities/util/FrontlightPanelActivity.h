@@ -71,6 +71,7 @@ class FrontlightPanelActivity final : public Activity, private UiAppHost {
   void runTile(int idx, bool longPress = false);
   void openWifiSettings();
   void openBluetoothSettings();
+  void openQuickSettingsConfig();
   void toggleWifi();
   void syncLightState(bool useSavedWarmth = false);
   void syncBluetoothState(bluetoothui::State state);

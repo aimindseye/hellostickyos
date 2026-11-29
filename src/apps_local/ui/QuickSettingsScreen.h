@@ -8,8 +8,11 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "../../components/icons/listIcons.h"
 #include "BluetoothState.h"
+#include "ExtraIcons.h"
 #include "FitText.h"
+#include "HomeIcons.h"
 #include "PixelMenu.h"
 #include "QuickAction.h"
 #include "SettingsOptionIcons.h"
@@ -93,7 +96,7 @@ inline const char* label(Shortcut shortcut, bool lightOn = true, bool warmOn = t
   }
   return "";
 }
-inline const freeink::Icon& icon(Shortcut shortcut, bool on = true, bool right = false) {
+inline const freeink::Icon& icon(Shortcut shortcut, bool on = true, bool right = false, bool plugins = false) {
   static constexpr freeink::Icon contrast{64, 64, 32, settingsicons::ContrastBits};
   static constexpr freeink::Icon moon{64, 64, 32, settingsicons::QuickMoonBits};
   static constexpr freeink::Icon refresh{64, 64, 32, settingsicons::QuickRefreshBits};
@@ -111,17 +114,7 @@ inline const freeink::Icon& icon(Shortcut shortcut, bool on = true, bool right =
   static constexpr freeink::Icon keySoundOff{64, 64, 32, settingsicons::QuickKeySoundOffBits};
   static constexpr freeink::Icon tilt{64, 64, 32, settingsicons::QuickTiltBits};
   static constexpr freeink::Icon screenshot{64, 64, 32, settingsicons::QuickScreenshotBits};
-  static constexpr freeink::Icon files{64, 64, 32, settingsrowart::FolderBits};
-  static constexpr freeink::Icon library{64, 64, 32, settingsicons::BooksBits};
-  static constexpr freeink::Icon readLater{64, 64, 32, settingsicons::BookZapBits};
-  static constexpr freeink::Icon transfer{64, 64, 32, settingsicons::SyncBits};
-  static constexpr freeink::Icon stats{64, 64, 32, settingsicons::StatsBits};
-  static constexpr freeink::Icon games{64, 64, 32, settingsicons::PuzzleBits};
-  static constexpr freeink::Icon apps{64, 64, 32, settingsrowart::GridBits};
   static constexpr freeink::Icon services{64, 64, 32, settingsrowart::GlobeBits};
-  static constexpr freeink::Icon settings{64, 64, 32, settingsrowart::GearBits};
-  static constexpr freeink::Icon usbDrive{64, 64, 32, settingsrowart::SdBits};
-  static constexpr freeink::Icon store{64, 64, 32, settingsicons::ExtensionsBits};
   switch (shortcut) {
     case Shortcut::Dark:
       return contrast;
@@ -151,31 +144,32 @@ inline const freeink::Icon& icon(Shortcut shortcut, bool on = true, bool right =
     case Shortcut::Screenshot:
       return screenshot;
     case Shortcut::Files:
-      return files;
+      return homeicons::Folder64;
     case Shortcut::Library:
-      return library;
+      return homeicons::Library64;
     case Shortcut::ReadLater:
-      return readLater;
+      return extra_notes_64;
     case Shortcut::Transfer:
-      return transfer;
+      return homeicons::Send64;
     case Shortcut::Stats:
-      return stats;
+      return homeicons::Stats64;
     case Shortcut::Games:
-      return games;
+      return homeicons::Games64;
     case Shortcut::Apps:
-      return apps;
+      return homeicons::Apps64;
     case Shortcut::Services:
-      return services;
+      return plugins ? icon_blocks_32 : services;
     case Shortcut::Settings:
-      return settings;
+      return homeicons::Settings64;
     case Shortcut::UsbDrive:
-      return usbDrive;
+      return icon_usb_32;
     case Shortcut::AppStore:
+      return icon_download_32;
     case Shortcut::AppShortcut0:
     case Shortcut::AppShortcut1:
     case Shortcut::AppShortcut2:
     case Shortcut::AppShortcut3:
-      return store;
+      return homeicons::Apps64;
     case Shortcut::Count:
       break;
   }
@@ -190,7 +184,8 @@ enum : fui::ActionId {
   Tile,
   ToggleWarmth,
   BluetoothSettings,
-  WifiSettings
+  WifiSettings,
+  Customize
 };
 struct Model {
   struct CustomTile {
@@ -425,7 +420,7 @@ void drawTileRow(Screen& screen, const Model& model, Work& work, fui::Rect tiles
     work.button.styles = pixelui::buttonStyles();
     const auto& tileIcon = (custom && custom->icon)
                                ? *custom->icon
-                               : icon(shortcut, isShortcutIconOn(shortcut, model), model.rotateRight);
+                               : icon(shortcut, isShortcutIconOn(shortcut, model), model.rotateRight, model.plugins);
     work.button.icon = fui::bitmapFromIcon(tileIcon);
     work.button.iconSize = iconSize;
     if (chrome::lightHeader) {
@@ -533,14 +528,22 @@ void build(Screen& screen, const Model& model, Work& work) {
   work.button.value = -1;
   work.button.minTouchSize = 0;
   const int x = screen.device().width / 2, y = g.bottom - (chrome::lightHeader ? 22 : 28);
-  screen.button(work.button,
-                fui::makeRect(x - 48, g.bottom - (chrome::lightHeader ? 44 : 50), 96, chrome::lightHeader ? 44 : 46));
+  const int footerY = g.bottom - (chrome::lightHeader ? 44 : 50);
+  const int footerH = chrome::lightHeader ? 44 : 46;
+  screen.button(work.button, fui::makeRect(x - 48, footerY, 96, footerH));
   const auto ink = fui::Paint::solid(fui::Color::Black);
   if (chrome::lightHeader)
     screen.target().fill(fui::makeRect(x - 28, y - 2, 56, 4), ink, 2);
   else {
     screen.target().line({int16_t(x - 20), int16_t(y + 5)}, {int16_t(x), int16_t(y - 5)}, 4, ink);
     screen.target().line({int16_t(x), int16_t(y - 5)}, {int16_t(x + 20), int16_t(y + 5)}, 4, ink);
+  }
+  if (screen.device().hasTouch) {
+    static constexpr freeink::Icon customize{64, 64, 32, settingsicons::SlidersBits};
+    const auto adjust = fui::makeRect(g.header.right() - 44, footerY, 44, footerH);
+    const auto glyph = fui::makeRect(adjust.x + 2, adjust.y + (adjust.height - 40) / 2, 40, 40);
+    screen.target().bitmap(glyph, fui::bitmapFromIcon(customize), fui::BitmapMode::Contain);
+    screen.frame().hit(adjust, Customize, 0, fui::InputTouch);
   }
 }
 }  // namespace quickui

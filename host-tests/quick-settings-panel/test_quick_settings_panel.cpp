@@ -70,21 +70,34 @@ struct Canvas {
   toybox::Frame frame;
   toybox::Screen screen;
 
+  static fui::DeviceContext makeDevice(const fui::DisplayTarget& t, int w, int h) {
+    auto d = t.deviceContext();
+    d.width = int16_t(w);
+    d.height = int16_t(h);
+    d.hasTouch = true;
+    return d;
+  }
+
   Canvas(int w, int h)
       : pixels(size_t((w + 7) / 8) * h, 255),
         target(pixels.data(), w, h, (w + 7) / 8, fui::Orientation::LandscapeCounterClockwise),
-        device(target.deviceContext()),
+        device(makeDevice(target, w, h)),
         frame(target, device, input, interactions),
         screen(frame) {
-    device.width = int16_t(w);
-    device.height = int16_t(h);
-    device.hasTouch = true;
     target.setFont(0, small.font);
     target.setFont(3, tiny.font);
     target.setFont(fui::HEADER_CLOCK_FONT, tiny.font);
     target.setFont(toybox::kSmallFont, small.font);
     target.setFont(toybox::kUiFont, body.font);
     target.setFont(toybox::kDisplayFont, title.font);
+  }
+
+  const fui::Interaction* findAction(fui::ActionId action, int16_t value = 0, bool matchValue = false) const {
+    for (size_t i = 0; i < interactions.count(); ++i) {
+      const auto& item = interactions.data()[i];
+      if (item.action == action && (!matchValue || item.value == value)) return &item;
+    }
+    return nullptr;
   }
 
   const fui::Interaction* findTile(quickui::Shortcut s) const {
@@ -155,11 +168,23 @@ void testResolveStickyDefaults() {
   CHECK(std::strcmp(quickui::label(quickui::Shortcut::Services, true, true, true), tr(STR_PLUGINS)) == 0);
   CHECK(std::strcmp(quickui::label(quickui::Shortcut::Services, true, true, false), tr(STR_OPDS_BROWSER)) == 0);
 
-  // Verify Night Mode uses Black/White Contrast icon (synced with Settings), while Sleep keeps Moon.
+  // Verify Night Mode uses Black/White Contrast icon (synced with Settings), while Sleep keeps Moon,
+  // and Home/launcher shortcuts match the icons used on Home, Shelf, and Transfer screens.
   CHECK(fui::bitmapFromIcon(quickui::icon(quickui::Shortcut::Dark)).data == settingsicons::ContrastBits);
   CHECK(fui::bitmapFromIcon(quickui::icon(quickui::Shortcut::Sleep)).data == settingsicons::QuickMoonBits);
-  CHECK(fui::bitmapFromIcon(quickui::icon(quickui::Shortcut::Files)).data == settingsrowart::FolderBits);
-  CHECK(fui::bitmapFromIcon(quickui::icon(quickui::Shortcut::Settings)).data == settingsrowart::GearBits);
+  CHECK(fui::bitmapFromIcon(quickui::icon(quickui::Shortcut::Files)).data == homeicons::Folder64Bits);
+  CHECK(fui::bitmapFromIcon(quickui::icon(quickui::Shortcut::Library)).data == homeicons::Library64Bits);
+  CHECK(fui::bitmapFromIcon(quickui::icon(quickui::Shortcut::ReadLater)).data == extra_notes_64_bits);
+  CHECK(fui::bitmapFromIcon(quickui::icon(quickui::Shortcut::Transfer)).data == homeicons::Send64Bits);
+  CHECK(fui::bitmapFromIcon(quickui::icon(quickui::Shortcut::Stats)).data == homeicons::Stats64Bits);
+  CHECK(fui::bitmapFromIcon(quickui::icon(quickui::Shortcut::Games)).data == homeicons::Games64Bits);
+  CHECK(fui::bitmapFromIcon(quickui::icon(quickui::Shortcut::Apps)).data == homeicons::Apps64Bits);
+  CHECK(fui::bitmapFromIcon(quickui::icon(quickui::Shortcut::Services, true, false, true)).data == icon_blocks_32_bits);
+  CHECK(fui::bitmapFromIcon(quickui::icon(quickui::Shortcut::Services, true, false, false)).data ==
+        settingsrowart::GlobeBits);
+  CHECK(fui::bitmapFromIcon(quickui::icon(quickui::Shortcut::Settings)).data == homeicons::Settings64Bits);
+  CHECK(fui::bitmapFromIcon(quickui::icon(quickui::Shortcut::UsbDrive)).data == icon_usb_32_bits);
+  CHECK(fui::bitmapFromIcon(quickui::icon(quickui::Shortcut::AppStore)).data == icon_download_32_bits);
 
   const uint8_t defaults[4] = {
       uint8_t(quickui::Shortcut::Dark),
@@ -281,6 +306,8 @@ void testThreeRowPanelAndDirtyRegion() {
         m.extraCount = 8;
         m.appShortcuts[0].label = "CHESS";
 
+        m.wifiConnected = false;
+        m.plugins = true;
         Canvas c(shape.first, shape.second);
         const auto lay = quickui::layoutForRows(c.device, m.light, m.temperature, m.touch,
                                                 quickui::hasBluetoothStatus(m.bluetooth), m.tileRows());
@@ -291,6 +318,17 @@ void testThreeRowPanelAndDirtyRegion() {
         quickui::Work work;
         quickui::build(c.screen, m, work);
         c.checkNoTileOverlap(12);
+        const auto* customizeHit = c.findAction(quickui::Customize);
+        const auto* closeHit = c.findAction(quickui::Tile, -1, true);
+        CHECK(customizeHit != nullptr);
+        CHECK(closeHit != nullptr);
+        if (customizeHit && closeHit) {
+          CHECK(customizeHit->rect.width > 0 && customizeHit->rect.height > 0);
+          CHECK(customizeHit->rect.y == closeHit->rect.y);
+          CHECK(customizeHit->rect.x > closeHit->rect.right());
+          CHECK(quickui::intersect(customizeHit->rect, closeHit->rect).empty());
+          CHECK(quickui::intersect(customizeHit->rect, lay.tiles).empty());
+        }
         CHECK(c.findTile(quickui::Shortcut::Wifi) != nullptr);
         CHECK(c.findTile(quickui::Shortcut::Bluetooth) != nullptr);
         CHECK(c.findTile(quickui::Shortcut::KeySound) != nullptr);
