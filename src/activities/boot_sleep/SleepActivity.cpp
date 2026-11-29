@@ -356,7 +356,8 @@ AlphaScanResult scanForUsefulAlpha(HalFile& file, const OverlayBmpInfo& info, ui
   return AlphaScanResult::NotUseful;
 }
 
-AlphaOverlayResult tryRenderTransparentOverlayBmp(HalFile& file, GfxRenderer& renderer, const char* pathForLog) {
+AlphaOverlayResult tryRenderTransparentOverlayBmp(HalFile& file, GfxRenderer& renderer, const char* pathForLog,
+                                                  const sleepclimate::Reading& climateOverlay) {
   OverlayBmpInfo info;
   if (!parseOverlayBmpHeader(file, info, false)) return AlphaOverlayResult::NotAlphaOverlay;
 
@@ -375,6 +376,7 @@ AlphaOverlayResult tryRenderTransparentOverlayBmp(HalFile& file, GfxRenderer& re
 
   if (!renderTransparentOverlayPass(file, info, placement, renderer, row.get(), TransparentOverlayPass::BW))
     return AlphaOverlayResult::Error;
+  sleepclimate::draw(renderer, climateOverlay);
   const bool absolute = renderer.grayscaleCapabilities(sleepGrayscaleMode(renderer)).supported();
   if (absolute) {
     cleanBeforeAbsoluteGray(renderer);
@@ -392,6 +394,7 @@ AlphaOverlayResult tryRenderTransparentOverlayBmp(HalFile& file, GfxRenderer& re
     // framebuffer that now contains an incomplete gray plane.
     return AlphaOverlayResult::Rendered;
   }
+  sleepclimate::draw(renderer, climateOverlay);
   renderer.copyGrayscaleLsbBuffers();
 
   if (!absolute) renderer.clearScreen(0x00);
@@ -400,6 +403,7 @@ AlphaOverlayResult tryRenderTransparentOverlayBmp(HalFile& file, GfxRenderer& re
     renderer.setRenderMode(GfxRenderer::BW);
     return AlphaOverlayResult::Rendered;
   }
+  sleepclimate::draw(renderer, climateOverlay);
   renderer.copyGrayscaleMsbBuffers();
 
   renderer.displayGrayBuffer();
@@ -528,6 +532,7 @@ void releaseSdFontCachesForDecode(const GfxRenderer& renderer) {
 
 void SleepActivity::onEnter() {
   Activity::onEnter();
+  climateOverlay = sleepclimate::sampleIfEnabled();
 
   const bool renderQuickResume =
       SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::QUICK_RESUME ||
@@ -608,6 +613,7 @@ void SleepActivity::onEnter() {
                                readinggoal::target(SETTINGS.readingDailyGoal),
                                SETTINGS.readingGoalLegacyHistory ? 0 : SETTINGS.readingGoalStartDay);
       chrome::lightHeader = previous;
+      drawClimateOverlay();
       renderer.displayBuffer(HalDisplay::HALF_REFRESH);
       return;
     }
@@ -628,6 +634,7 @@ void SleepActivity::onEnter() {
       // never an old picture of itself. No note, or a note since deleted, is
       // the default screen rather than an empty page.
       if (notes::drawAsleep(renderer)) {
+        drawClimateOverlay();
         renderer.displayBuffer(HalDisplay::HALF_REFRESH);
         return;
       }
@@ -667,6 +674,8 @@ void SleepActivity::drawGoalOverlay() const {
   readingui::goalOverlay(target, target.deviceContext(), goalOverlay);
   chrome::lightHeader = previous;
 }
+
+void SleepActivity::drawClimateOverlay() const { sleepclimate::draw(renderer, climateOverlay); }
 
 void SleepActivity::renderCustomSleepScreen() const {
   // Look for sleep.bmp on the root of the sd card to determine if we should
@@ -727,6 +736,7 @@ void SleepActivity::renderDefaultSleepScreen() const {
   renderer.drawImage(Logo120, (pageWidth - 120) / 2, (pageHeight - 120) / 2, 120, 120);
   renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 70, tr(STR_CROSSNEXT), true, EpdFontFamily::BOLD);
   renderer.drawCenteredText(SMALL_FONT_ID, pageHeight / 2 + 95, tr(STR_SLEEPING));
+  drawClimateOverlay();
 
   // Make sleep screen dark unless light is selected in settings
   if (SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::LIGHT) {
@@ -764,6 +774,7 @@ void SleepActivity::renderBitmapSleepScreen(const Bitmap& bitmap, const bool pre
   }
 
   if (!preserveBackground) drawGoalOverlay();
+  drawClimateOverlay();
 
   const bool absolute = hasGreyscale && renderer.grayscaleCapabilities(sleepGrayscaleMode(renderer)).supported();
   if (absolute) {
@@ -793,6 +804,7 @@ void SleepActivity::renderBitmapSleepScreen(const Bitmap& bitmap, const bool pre
         break;
       }
       if (!preserveBackground) drawGoalOverlay();
+  drawClimateOverlay();
       if (plane == GfxRenderer::GRAYSCALE_LSB)
         renderer.copyGrayscaleLsbBuffers();
       else
@@ -807,7 +819,7 @@ void SleepActivity::renderBitmapSleepScreen(const Bitmap& bitmap, const bool pre
 }
 
 bool SleepActivity::renderSleepOverlayFile(HalFile& file, const char* pathForLog) const {
-  const auto alphaResult = tryRenderTransparentOverlayBmp(file, renderer, pathForLog);
+  const auto alphaResult = tryRenderTransparentOverlayBmp(file, renderer, pathForLog, climateOverlay);
   if (alphaResult == AlphaOverlayResult::Rendered) return true;
   if (alphaResult == AlphaOverlayResult::Error) return false;
 
@@ -845,6 +857,7 @@ bool SleepActivity::renderTransparentOverlayPng(const std::string& path) const {
   LOG_DBG("SLP", "Rendering transparent PNG overlay: %s (%dx%d)", path.c_str(), dimensions.width, dimensions.height);
 
   if (!converter.decodeToFramebuffer(path, renderer, config)) return false;
+  drawClimateOverlay();
   const bool absolute = renderer.grayscaleCapabilities(sleepGrayscaleMode(renderer)).supported();
   if (absolute) {
     if (!renderer.displayGrayscaleBase(sleepGrayscaleMode(renderer))) return false;
@@ -859,6 +872,7 @@ bool SleepActivity::renderTransparentOverlayPng(const std::string& path) const {
     renderer.setRenderMode(GfxRenderer::BW);
     return true;
   }
+  drawClimateOverlay();
   renderer.copyGrayscaleLsbBuffers();
 
   if (!absolute) renderer.clearScreen(0x00);
@@ -867,6 +881,7 @@ bool SleepActivity::renderTransparentOverlayPng(const std::string& path) const {
     renderer.setRenderMode(GfxRenderer::BW);
     return true;
   }
+  drawClimateOverlay();
   renderer.copyGrayscaleMsbBuffers();
 
   renderer.displayGrayBuffer();
@@ -972,6 +987,7 @@ void SleepActivity::renderCoverSleepScreen() const {
 void SleepActivity::renderLastScreenSleepScreen() const {
   const auto pageHeight = renderer.getScreenHeight();
   renderer.drawImage(MoonIcon, 0, pageHeight - MOONICON_HEIGHT, MOONICON_WIDTH, MOONICON_HEIGHT);
+  drawClimateOverlay();
   // Only the moon differs from the displayed frame, so a differential FAST
   // update adds it without the flashing clean pass (which sweeps the panel
   // through the inverse — a full white flash on a night-mode page).
@@ -984,5 +1000,6 @@ void SleepActivity::renderLastScreenSleepScreen() const {
 
 void SleepActivity::renderBlankSleepScreen() const {
   renderer.clearScreen();
+  drawClimateOverlay();
   renderer.displayBuffer(kSleepClean);
 }

@@ -15,6 +15,7 @@
 #include "CrossPointSettings.h"
 #include "HighlightSleepIndex.h"
 #include "QuotesStore.h"
+#include "activities/boot_sleep/SleepClimateOverlay.h"
 #include "clippings/ClippingsManager.h"
 #include "fontIds.h"
 
@@ -163,6 +164,7 @@ static bool draw(GfxRenderer& renderer) {
 }
 
 void render(GfxRenderer& renderer) {
+  const auto climate = sleepclimate::sampleIfEnabled();
   if (!draw(renderer)) {
     renderer.clearScreen();
     const int width = renderer.getScreenWidth();
@@ -186,6 +188,7 @@ void render(GfxRenderer& renderer) {
       y += renderer.getLineHeight(UI_10_FONT_ID) + 4;
     }
   }
+  sleepclimate::draw(renderer, climate, SETTINGS.sleepHighlightAlign == CrossPointSettings::HIGHLIGHT_ALIGN_RIGHT);
   renderer.displayBuffer(HalDisplay::HALF_REFRESH);
 }
 }  // namespace highlightsleep

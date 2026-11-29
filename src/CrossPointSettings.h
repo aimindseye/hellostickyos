@@ -275,6 +275,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Sleep screen cover filter
   uint8_t sleepScreenCoverFilter = NO_FILTER;
   uint8_t sleepReadingGoal = 0;
+  uint8_t sleepClimate = 0;
   readerbars::Settings readerBars;
   readerbars::Config readerBar(readerbars::Position position) const;
   // Status bar settings

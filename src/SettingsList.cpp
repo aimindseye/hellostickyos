@@ -72,6 +72,10 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                          "sleepScreenCoverFilter", StrId::STR_CAT_DISPLAY));
   emit(SettingInfo::Toggle(StrId::STR_SLEEP_READING_GOAL, &CrossPointSettings::sleepReadingGoal, "sleepReadingGoal",
                            StrId::STR_CAT_DISPLAY));
+#if FREEINK_CAP_TEMP_HUMIDITY
+  emit(SettingInfo::Toggle(StrId::STR_SLEEP_CLIMATE, &CrossPointSettings::sleepClimate, "sleepClimate",
+                           StrId::STR_CAT_DISPLAY));
+#endif
   emit(SettingInfo::Enum(StrId::STR_QUICK_RESUME_TIMEOUT, &CrossPointSettings::quickResumeSleepScreen,
                          {StrId::STR_STATE_OFF, StrId::STR_STATE_ON}, "quickResumeSleepScreen",
                          StrId::STR_CAT_DISPLAY));

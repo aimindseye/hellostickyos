@@ -2,6 +2,7 @@
 #include <string>
 
 #include "activities/Activity.h"
+#include "activities/boot_sleep/SleepClimateOverlay.h"
 #include "apps_local/reading/ReadingGoal.h"
 
 class Bitmap;
@@ -31,7 +32,9 @@ class SleepActivity final : public Activity {
   void renderBlankSleepScreen() const;
   void prepareGoalOverlay();
   void drawGoalOverlay() const;
+  void drawClimateOverlay() const;
   readinggoal::WallpaperData goalOverlay;
+  sleepclimate::Reading climateOverlay;
 
   bool fromTimeout = false;
 };

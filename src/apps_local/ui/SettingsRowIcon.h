@@ -40,6 +40,8 @@ inline freeink::ui::BitmapRef rowIcon(StrId name) {
       return Resume;
     case StrId::STR_SLEEP_READING_GOAL:
       return Stats;
+    case StrId::STR_SLEEP_CLIMATE:
+      return Sun;
     case StrId::STR_HIDE_BATTERY:
       return BatteryOff;
     case StrId::STR_REFRESH_FREQ:

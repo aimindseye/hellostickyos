@@ -2,6 +2,7 @@
 
 #include <CrossPointSettings.h>
 #include <HalClock.h>
+#include <HalEnvironmentSensor.h>
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -49,6 +50,7 @@ void ToolsActivity::onEnter() {
     renderer.setOrientation(static_cast<GfxRenderer::Orientation>(state.orientation));
   }
   updateTime(true);
+  updateClimate();
   model.selected = model.today;
   requestUpdate();
 }
@@ -76,6 +78,20 @@ void ToolsActivity::updateTime(bool resetMonth) {
   model.day = local.tm_mday;
   model.hour = local.tm_hour;
   model.minute = local.tm_min;
+}
+void ToolsActivity::updateClimate() {
+  if (kind != toolsui::Kind::Clock) {
+    model.hasClimate = false;
+    return;
+  }
+  HalEnvironmentSensor::Reading reading;
+  if (halEnvironmentSensor.read(reading)) {
+    model.tempC = reading.tempC;
+    model.humidityPct = reading.humidityPct;
+    model.hasClimate = true;
+  } else {
+    model.hasClimate = false;
+  }
 }
 void ToolsActivity::action(fui::ActionId a, int value) {
   using namespace toolsui;
@@ -250,7 +266,10 @@ void ToolsActivity::loop() {
     polled = millis();
     const int minute = model.minute, day = model.today;
     updateTime(false);
-    if (minute != model.minute || day != model.today) requestUpdate();
+    if (minute != model.minute || day != model.today) {
+      updateClimate();
+      requestUpdate();
+    }
   }
   if ((!interactions.hasButtonFocus() && mappedInput.wasReleased(MappedInputManager::Button::Confirm)))
     action(kind == toolsui::Kind::Counter ? toolsui::Add

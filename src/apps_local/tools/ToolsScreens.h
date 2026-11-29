@@ -27,9 +27,11 @@ struct Model {
   int year = 2026, month = 1, day = 1, today = 0, hour = 0, minute = 0;
   int selected = 0;
   int64_t count = 0;
+  float tempC = 0.0f;
+  float humidityPct = 0.0f;
   bool twelveHour = false;
   bool rotateRight = false;
-  bool sunday = false, analog = false, validTime = false, confirm = false, failed = false;
+  bool sunday = false, analog = false, validTime = false, hasClimate = false, confirm = false, failed = false;
 };
 struct Work {
   freeink::ui::ButtonProps button;
