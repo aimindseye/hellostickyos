@@ -181,3 +181,26 @@ Source: https://github.com/bitbank2/AnimatedGIF
 The decoder includes local bounds and palette-initialization patches in
 `scripts/patch_animatedgif.py`. The license is included in
 `licenses/AnimatedGIF-Apache-2.0.txt`.
+
+## Ported MIT Projects (reTerminal Sticky Playground & PocketPlay)
+
+CrossNext incorporates and adapts native App Store modules ported from the following MIT-licensed open-source projects. Original copyright notices and MIT permissions are preserved in the source headers and upstream repositories:
+
+| Module(s) | Original Project & Repository | Author / Copyright | License |
+| --- | --- | --- | --- |
+| `castleduel`, `edctools` | [reterminal-sticky (EDC Sticky)](https://github.com/markussstaub-dot/reterminal-sticky) | Copyright (c) 2026 markussstaub-dot | MIT |
+| `stickylab` | [sticky-lab](https://github.com/markussstaub-dot/sticky-lab) | Copyright (c) 2026 markussstaub-dot | MIT |
+| `stickylotus` | [sticky-lotus](https://github.com/inkOne/sticky-lotus) | Copyright (c) 2026 ink | MIT |
+| `pocketbgg` (& PocketPlay games) | [pocketplay](https://github.com/jsrijith/pocketplay) | Copyright (c) 2026 Srijith | MIT |
+| `blackjack`, `hanoi`, `memory`, `codebreaker`, `hilo`, `toyboxtools`, `edctools` | [sticky-toybox](https://github.com/z4b333/sticky-toybox) | Copyright (c) 2026 z4b333 | MIT |
+| `handwriting` | [reterminal_sticky_handwriting_pad](https://github.com/limengdu/reterminal_sticky_handwriting_pad) | Copyright (c) 2026 limengdu | MIT |
+| `pregnancy` | [Pregnancy-Journal](https://github.com/sky18Dragon/Pregnancy-Journal) | Copyright (c) 2026 limengdu | MIT |
+| `inksalah` | [reTerminal_Sticky_InkSalah](https://github.com/limengdu/reTerminal_Sticky_InkSalah) | Copyright (c) 2026 limengdu | MIT |
+| `bookofanswers` | [reTerminal_Sticky_Bunny](https://github.com/limengdu/reTerminal_Sticky_Bunny) | Copyright (c) 2026 limengdu | MIT |
+| `rxnudge` | [RxNudge](https://github.com/LowFlowIO/RxNudge) | Copyright (c) LowFlowIO contributors | MIT |
+| `micronotes` | [sticky-micronotes](https://github.com/LowFlowIO/sticky-micronotes) | Copyright (c) 2026 Joshua Hinton / LowFlowIO | MIT |
+| `geometrytutor` | [sticky-os (Tutor7)](https://github.com/Sticky-OS/sticky-os) | Copyright (c) 2026 The Sticky OS contributors | MIT |
+| `sddebugger` | [SD-Card-Debugger](https://github.com/Lukilyy/SD-Card-Debugger) | Copyright (c) 2026 Lukilyy | MIT |
+| `weather` | [sticky-weather](https://github.com/estebangel-crypto/sticky-weather) | Copyright (c) 2026 estebangel-crypto | MIT |
+| `buseta` | [reterminal-sticky-bus-eta](https://github.com/Clair2929/reterminal-sticky-bus-eta) | Copyright (c) Clair2929 contributors | MIT |
+| `streamdeck` | [Sticky-Stream-Deck-Controller](https://github.com/gokuxmaker/Sticky-Stream-Deck-Controller) | Copyright (c) gokuxmaker contributors | MIT |

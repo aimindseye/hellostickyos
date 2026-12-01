@@ -33,38 +33,38 @@ void WhatsNewActivity::onEnter() {
   const bool isVi = isViText();
 
   if (isVi) {
-    rowLabels_[0] = "1. Nút Adjust ngay dưới góc phải Quick Settings";
-    rowSubtitles_[0] = "Nhấn icon thanh trượt cạnh nút đóng để vào thẳng trang tùy biến";
+    rowLabels_[0] = "1. +22 Game & App mới trên App Store (MIT)";
+    rowSubtitles_[0] = "Port từ Sticky Playground & PocketPlay: Castle Duel, Sticky Lotus, Blackjack...";
 
-    rowLabels_[1] = "2. Đồng bộ icon Quick Settings với toàn hệ thống";
-    rowSubtitles_[1] = "Khớp icon Plugin, App Store, Send file, Games, Apps, USB...";
+    rowLabels_[1] = "2. Bộ tiện ích E-Ink, Học tập & Cảm biến";
+    rowSubtitles_[1] = "Handwriting Pad, Gia sư Hình học 21 bài, Sticky Lab, EDC Tools, SD Debugger";
 
-    rowLabels_[2] = "3. Hiển thị Nhiệt độ & Độ ẩm (SHT40)";
-    rowSubtitles_[2] = "Xem nhiệt độ/độ ẩm trên Clock và toàn bộ màn hình chờ (Sleep)";
+    rowLabels_[2] = "3. Công cụ đời sống & kết nối";
+    rowSubtitles_[2] = "RxNudge, Nhật ký Thai kỳ, InkSalah, Weather, Bus ETA, MicroNotes, Stream Deck";
 
-    rowLabels_[3] = "4. Tùy biến Quick Settings tối đa 3 hàng / 12 mục";
-    rowSubtitles_[3] = "Đưa mục Home Menu & tối đa 4 lối tắt +Game/+App lên panel";
+    rowLabels_[3] = "4. Nút Adjust & Nhiệt độ/Độ ẩm SHT40 (v2.0.10)";
+    rowSubtitles_[3] = "Nút tùy biến nhanh trong Quick Settings & SHT40 trên Clock/Sleep";
 
-    rowLabels_[4] = "5. Đủ 38 ngôn ngữ trên App Store & chỉ báo vuốt cạnh";
-    rowSubtitles_[4] = "Tải gói ngôn ngữ trên App Store, sửa màn đen đọc sách AA";
+    rowLabels_[4] = "5. Ghi nhận bản quyền & mở App Store để tải";
+    rowSubtitles_[4] = "Đầy đủ credit trong THIRD-PARTY-NOTICES; cập nhật module qua Wi-Fi";
 
     rowLabels_[5] = "Đóng & tiếp tục sử dụng";
     rowSubtitles_[5] = "Chạm hoặc bấm Confirm để vào trang chủ";
   } else {
-    rowLabels_[0] = "1. Direct Adjust button in Quick Settings";
-    rowSubtitles_[0] = "Tap the bottom-right sliders icon to customize Quick Settings";
+    rowLabels_[0] = "1. 22 New App Store Games & Apps (MIT)";
+    rowSubtitles_[0] = "Castle Duel, Sticky Lotus, Blackjack, Hanoi, Memory, Codebreaker, Hi-Lo, PocketBGG";
 
-    rowLabels_[1] = "2. Unified Quick Settings icons";
-    rowSubtitles_[1] = "Synced Plugins, App Store, File Transfer, Home & USB icons";
+    rowLabels_[1] = "2. Creative, Study & Workbench Tools";
+    rowSubtitles_[1] = "Handwriting Pad, Geometry Tutor (21 lessons), Sticky Lab, EDC Tools, SD Debugger";
 
-    rowLabels_[2] = "3. SHT40 Temperature & Humidity display";
-    rowSubtitles_[2] = "Live °C & % shown in Clock and across all Sleep screens";
+    rowLabels_[2] = "3. Daily & Connected Utilities";
+    rowSubtitles_[2] = "RxNudge, Pregnancy Journal, InkSalah, Book of Answers, Weather, Bus ETA, MicroNotes";
 
-    rowLabels_[3] = "4. 3-row / 12-tile Quick Settings customization";
-    rowSubtitles_[3] = "Pin Home items & up to 4 Game/App shortcuts to Quick Settings";
+    rowLabels_[3] = "4. Quick Settings Adjust & SHT40 Display (v2.0.10)";
+    rowSubtitles_[3] = "Direct Customize button in Quick Settings & live °C/% on Clock/Sleep screens";
 
-    rowLabels_[4] = "5. All 38 App Store languages & edge-swipe indicator";
-    rowSubtitles_[4] = "Full language packs, Boox-style swipe tab, AA EPUB black fix";
+    rowLabels_[4] = "5. Full Open-Source Attribution";
+    rowSubtitles_[4] = "All upstream MIT projects credited; update modules via Home/App Store over Wi-Fi";
 
     rowLabels_[5] = "Done & continue";
     rowSubtitles_[5] = "Tap or press Confirm to enter Home screen";

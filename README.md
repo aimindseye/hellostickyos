@@ -131,3 +131,19 @@ The resulting factory image is generated at `.pio/build/gh_release_sticky/firmwa
 ## 📄 License & Attribution
 
 This project is licensed under the same open-source terms as upstream CrossNext and CrossPoint (GPL / MIT respectively). Please respect original licenses, copyright notices, and bundled asset attributions when redistributing or modifying.
+
+### Third-Party MIT App Credits
+
+CrossNext App Store modules include native ports from MIT-licensed community reTerminal Sticky & PocketPlay projects (full attributions in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)):
+
+- **PocketPlay / PocketBGG** by [Srijith (`jsrijith/pocketplay`)](https://github.com/jsrijith/pocketplay) — MIT
+- **Sticky Toybox** (`Blackjack`, `Tower of Hanoi`, `Memory`, `Codebreaker`, `Higher or Lower`, `Coin/Picker/Recipes`, `Spirit Level`) by [z4b333 (`z4b333/sticky-toybox`)](https://github.com/z4b333/sticky-toybox) — MIT
+- **EDC Sticky / Castle Duel** & **Sticky Lab** by [markussstaub-dot (`markussstaub-dot/reterminal-sticky`, `sticky-lab`)](https://github.com/markussstaub-dot/reterminal-sticky) — MIT
+- **Sticky Lotus** by [ink (`inkOne/sticky-lotus`)](https://github.com/inkOne/sticky-lotus) — MIT
+- **Handwriting Pad**, **Pregnancy Journal**, **InkSalah**, & **Book of Answers** by [limengdu (`limengdu`, `sky18Dragon`)](https://github.com/limengdu) — MIT
+- **RxNudge** & **MicroNotes** by [Joshua Hinton / LowFlowIO (`LowFlowIO/RxNudge`, `sticky-micronotes`)](https://github.com/LowFlowIO/RxNudge) — MIT
+- **StickyOS Geometry Tutor (Tutor7)** by [The Sticky OS contributors (`Sticky-OS/sticky-os`)](https://github.com/Sticky-OS/sticky-os) — MIT
+- **SD Card Debugger** by [Lukilyy (`Lukilyy/SD-Card-Debugger`)](https://github.com/Lukilyy/SD-Card-Debugger) — MIT
+- **Sticky Tiempo (Weather)** by [estebangel-crypto (`estebangel-crypto/sticky-weather`)](https://github.com/estebangel-crypto/sticky-weather) — MIT
+- **Bus ETA (SG / HK)** by [Clair2929 (`Clair2929/reterminal-sticky-bus-eta`)](https://github.com/Clair2929/reterminal-sticky-bus-eta) — MIT
+- **Sticky Stream Deck Controller** by [gokuxmaker (`gokuxmaker/Sticky-Stream-Deck-Controller`)](https://github.com/gokuxmaker/Sticky-Stream-Deck-Controller) — MIT

@@ -55,7 +55,12 @@ inline constexpr const char* kItemKeys[] = {
     // App Store games and apps that used to reach the shelf only as bare
     // filenames (see Shelf.cpp). Appended for the same reason as FOCUS.
     "CONNECTIONS",   "KNUCKLEBONES", "YAHTZEE",  "SEA SALT",    "TOY BATTLE", "TRIVIA",      "UNDERHAND", "WAVELENGTH",
-    "FOREHEAD",      "INSIDER",      "DICE",     "XKCD",        "HACKER NEWS", "WIKIPEDIA"};
+    "FOREHEAD",      "INSIDER",      "DICE",     "XKCD",        "HACKER NEWS", "WIKIPEDIA",
+    // Ported MIT apps & games from reTerminal Sticky Playground + PocketPlay
+    "CASTLE DUEL",   "STICKY LOTUS", "BLACKJACK", "TOWER OF HANOI", "MEMORY",     "CODEBREAKER",
+    "HIGHER OR LOWER", "POCKET BGG", "TOYBOX TOOLS", "HANDWRITING PAD", "PREGNANCY JOURNAL",
+    "INKSALAH PRAYER", "BOOK OF ANSWERS", "RX NUDGE", "GEOMETRY TUTOR", "SD DEBUGGER",
+    "EDC TOOLS",     "STICKY LAB",   "STICKY TIEMPO", "BUS ETA",    "MICRONOTES", "STREAM DECK"};
 inline constexpr int kItemCount = sizeof(kItemKeys) / sizeof(kItemKeys[0]);
 inline constexpr uint8_t kNoItem = kItemCount;
 constexpr bool sameKey(const char* a, const char* b) {
