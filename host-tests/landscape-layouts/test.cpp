@@ -241,7 +241,6 @@ struct Canvas {
         b = &reading.font;
         break;
       case menufont::Style::Pixel:
-      case menufont::Style::Daniel:
       case menufont::Style::Classic:
       case menufont::Style::Count:
         break;
@@ -357,8 +356,8 @@ int main(int argc, char** argv) {
         const auto resolved = menufont::resolve(general, section, item);
         CHECK(resolved == (item ? menufont::normalized(item - 1) : menufont::resolve(general, section)));
       }
-  CHECK(menufont::kDefault == menufont::Style::Daniel);
-  CHECK(menufont::normalized(255) == menufont::Style::Daniel);
+  CHECK(menufont::kDefault == menufont::Style::Pixel);
+  CHECK(menufont::normalized(255) == menufont::Style::Pixel);
   CHECK(menufont::normalized(0) == menufont::Style::Pixel);
   CHECK(menufont::normalized(1) == menufont::Style::Classic);
   for (auto language : {Language::EN, Language::ES}) {

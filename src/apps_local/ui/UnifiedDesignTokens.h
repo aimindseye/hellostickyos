@@ -133,9 +133,9 @@ struct CutMetrics {
   int16_t inkHeight;   // Capital 'H' glyph height
 };
 
-constexpr CutMetrics kTileCutMetrics{28, 23, 16};     // baemin_11
-constexpr CutMetrics kBodyCutMetrics{45, 38, 27};     // baemin_18
-constexpr CutMetrics kTitleCutMetrics{60, 50, 36};    // baemin_24
+constexpr CutMetrics kTileCutMetrics{21, 17, 13};     // toybox_10
+constexpr CutMetrics kBodyCutMetrics{42, 34, 25};     // toybox_20
+constexpr CutMetrics kTitleCutMetrics{63, 51, 38};    // toybox_30
 
 // Compute optical ink-centered bounding rect for a given box and CutMetrics
 constexpr fui::Rect inkCentred(const fui::Rect& box, const CutMetrics& cut) {

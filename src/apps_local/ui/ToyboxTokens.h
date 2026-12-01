@@ -117,10 +117,10 @@ struct CutMetrics {
 // ui/fonts/. ToyboxFonts.cpp checks these against the real font data at startup
 // and logs an error if a regenerated cut ever moves, so they cannot rot in
 // silence -- which matters because nothing else here can see a font.
-constexpr CutMetrics kTileCut{25, 21, 15};     // baemin_10
-constexpr CutMetrics kButtonCut{30, 25, 18};   // baemin_12
-constexpr CutMetrics kUiCut{35, 30, 21};       // baemin_14
-constexpr CutMetrics kDisplayCut{45, 38, 27};  // baemin_18
+constexpr CutMetrics kTileCut{21, 17, 13};     // toybox_10
+constexpr CutMetrics kButtonCut{29, 24, 18};   // toybox_14
+constexpr CutMetrics kUiCut{42, 34, 25};       // toybox_20
+constexpr CutMetrics kDisplayCut{63, 51, 38};  // toybox_30
 constexpr CutMetrics kLargeCut{114, 90, 60};   // display_sans_40
 constexpr CutMetrics kHugeCut{159, 125, 84};   // display_sans_56
 

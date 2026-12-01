@@ -5,10 +5,6 @@
 
 #include "../../fontIds.h"
 #include "ToyboxFonts.h"
-#include "fonts/baemin_10.h"
-#include "fonts/baemin_12.h"
-#include "fonts/baemin_14.h"
-#include "fonts/baemin_18.h"
 #include "fonts/book_bold_10.h"
 #include "fonts/book_text_10.h"
 #include "fonts/display_sans_22.h"
@@ -37,23 +33,24 @@ extern EpdFontFamily ui12FontFamily;
 
 namespace toybox::fontdetail {
 namespace {
-// Daniel is one selectable family; the canonical Ubuntu/Noto UI fonts remain
-// available as Unicode fallbacks when a display face lacks a character.
-EpdFont prose14(&baemin_14);
-EpdFont proseBold14(&baemin_14);
+// One-bit Noto UI faces share the existing built-in registry; the canonical
+// Ubuntu UI fonts remain available as Unicode fallbacks when a display face
+// lacks a character.
+EpdFont prose14(&ui_prose_14);
+EpdFont proseBold14(&ui_prose_bold_14);
 EpdFontFamily proseFamily(&prose14, &proseBold14);
-EpdFont library10(&baemin_12);
-EpdFont libraryBold10(&baemin_12);
+EpdFont library10(&book_text_10);
+EpdFont libraryBold10(&book_bold_10);
 EpdFontFamily libraryFamily(&library10, &libraryBold10);
 EpdFont bookText10(&book_text_10);
 EpdFontFamily bookListFamily(&bookText10, &libraryBold10);
-EpdFont display30(&baemin_18);
+EpdFont display30(&toybox_30);
 EpdFont large44(&display_sans_40);
 EpdFont clockLabel22(&display_sans_22);
 EpdFont huge64(&display_sans_56);
-EpdFont ui20(&baemin_14);
-EpdFont carousel18(&baemin_14);
-EpdFont tile10(&baemin_10);
+EpdFont ui20(&toybox_20);
+EpdFont carousel18(&toybox_20);
+EpdFont tile10(&toybox_10);
 // Noto Serif, converted at 1 bit by us rather than taken from builtinFonts/.
 // The builtin cuts are --2bit, and GfxRenderer's BW path paints a pixel for ANY
 // coverage above zero, so they flood to mush -- which is why Toybox has its own
@@ -63,7 +60,7 @@ EpdFont tile10(&baemin_10);
 // Noto Serif specifically because it is what the EPUB reader sets books in. An
 // app whose surface is a page of prose should look like the rest of this
 // device's reading, not like its games.
-EpdFont button14(&baemin_12);
+EpdFont button14(&toybox_14);
 EpdFont reading11(&reading_serif_11);
 EpdFont reading14(&reading_serif_14);
 EpdFont readingBold12(&reading_serif_bold_12);
@@ -106,15 +103,9 @@ inline const EpdFontFamily* menuFamily(menufont::Style style, int id) {
     return tile ? &jerseyTileFamily : small ? &jerseyButtonFamily : title ? &jerseyDisplayFamily : &jerseyUiFamily;
   if (style == menufont::Style::Classic)
     return tile ? &smallFontFamily : small ? &ui10FontFamily : title ? &ui12FontFamily : &ui12FontFamily;
-  if (style == menufont::Style::NotoSans)
-    return tile ? &sansSmallFamily : small ? &sansSmallFamily : title ? &sansFamily : &sansFamily;
-  if (style == menufont::Style::NotoSerif) {
+  if (style == menufont::Style::NotoSerif)
     return tile ? &readingSmallFamily : small ? &readingSmallFamily : title ? &readingFamily : &readingFamily;
-  }
-  if (tile) return &tileFamily;
-  if (title) return &displayFamily;
-  if (small) return &buttonFamily;
-  return &uiFamily;
+  return tile ? &sansSmallFamily : small ? &sansSmallFamily : title ? &sansFamily : &sansFamily;
 }
 
 }  // namespace

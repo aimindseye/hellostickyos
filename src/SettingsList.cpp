@@ -92,7 +92,7 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
       "homeLayout", StrId::STR_CAT_INTERFACE));
   emit(SettingInfo::Enum(StrId::STR_MENU_FONT, &CrossPointSettings::menuFontStyle,
                          {StrId::STR_MENU_FONT_PIXEL, StrId::STR_MENU_FONT_CLASSIC, StrId::STR_MENU_FONT_NOTO_SANS,
-                          StrId::STR_MENU_FONT_NOTO_SERIF, StrId::STR_MENU_FONT_DANIEL},  // FORK: Baemin Daniel
+                          StrId::STR_MENU_FONT_NOTO_SERIF},
                          "menuFontStyle"));
   emit(SettingInfo::Enum(StrId::STR_UI_THEME, &CrossPointSettings::uiTheme, homeThemeValues(), "uiTheme",
                          StrId::STR_CAT_DISPLAY));

@@ -25,9 +25,9 @@ int main() {
   using namespace toybox;
   using fontdetail::menuFamily;
   using menufont::Style;
-  const EpdFontData* body[] = {&toybox_20, &ubuntu_12_regular, &ui_prose_14, &reading_serif_14, &baemin_14};
-  const EpdFontData* button[] = {&toybox_14, &ubuntu_10_regular, &book_text_10, &reading_serif_11, &baemin_12};
-  const EpdFontData* title[] = {&toybox_30, &ubuntu_12_regular, &ui_prose_14, &reading_serif_14, &baemin_18};
+  const EpdFontData* body[] = {&toybox_20, &ubuntu_12_regular, &ui_prose_14, &reading_serif_14};
+  const EpdFontData* button[] = {&toybox_14, &ubuntu_10_regular, &book_text_10, &reading_serif_11};
+  const EpdFontData* title[] = {&toybox_30, &ubuntu_12_regular, &ui_prose_14, &reading_serif_14};
   for (int style = 0; style < int(Style::Count); ++style) {
     const auto face = Style(style);
     check(menuFamily(face, kUiFontId)->getData() == body[style], "body uses selected font");
@@ -48,19 +48,19 @@ int main() {
                   (item ? Style(item - 1) : section ? Style(section - 1) : face),
               "general, section and content font inheritance");
   }
-  check(menufont::kDefault == Style::Daniel, "Daniel is the new-install default");
+  check(menufont::kDefault == Style::Pixel, "Pixel is the new-install default");
   check(menufont::normalized(0) == Style::Pixel, "saved Jersey id stays stable");
   check(menufont::normalized(1) == Style::Classic, "saved Ubuntu id stays stable");
   check(menufont::normalized(2) == Style::NotoSans, "saved Sans id stays stable");
   check(menufont::normalized(3) == Style::NotoSerif, "saved Serif id stays stable");
-  check(menufont::normalized(255) == Style::Daniel, "invalid id uses default");
-  for (auto style : {Style::Pixel, Style::Daniel}) {
+  check(menufont::normalized(4) == Style::Pixel, "removed Daniel id falls back to default");
+  check(menufont::normalized(255) == Style::Pixel, "invalid id uses default");
+  for (auto style : {Style::Pixel, Style::NotoSans}) {
     const std::map<int, EpdFontFamily> fonts = {
         {kUiFontId, *menuFamily(style, kUiFontId)}, {UI_12_FONT_ID, ui12FontFamily}};
     const std::map<int, int> fallbacks = {{kUiFontId, UI_12_FONT_ID}};
     const int resolved = fontfallback::resolve(fonts, fallbacks, kUiFontId, "Cài đặt", EpdFontFamily::REGULAR);
-    check(resolved == (style == Style::Pixel ? UI_12_FONT_ID : kUiFontId),
-          "Vietnamese falls back from Jersey while Daniel retains its own accents");
+    check(resolved == kUiFontId, "Jersey and NotoSans both retain Vietnamese accents");
   }
   std::printf("menu-fonts: %d checks, %d failed\n", checks, failures);
   return failures ? 1 : 0;

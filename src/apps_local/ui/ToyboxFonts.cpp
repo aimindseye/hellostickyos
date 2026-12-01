@@ -67,14 +67,14 @@ FontMetrics metricsFor(const int fontId) {
   const EpdFontData* data = fontId == kHugeFontId               ? &display_sans_56
                             : fontId == kClockLabelFontId       ? &display_sans_22
                             : fontId == kLargeFontId            ? &display_sans_40
-                            : fontId == kDisplayFontId          ? &baemin_18
-                            : fontId == kTileFontId             ? &baemin_10
-                            : fontId == kButtonFontId           ? &baemin_12
+                            : fontId == kDisplayFontId          ? &toybox_30
+                            : fontId == kTileFontId             ? &toybox_10
+                            : fontId == kButtonFontId           ? &toybox_14
                             : fontId == kReadingBoldFontId      ? &reading_serif_bold_16
                             : fontId == kReadingFontId          ? &reading_serif_14
                             : fontId == kReadingSmallFontId     ? &reading_serif_11
                             : fontId == kReadingBoldSmallFontId ? &reading_serif_bold_12
-                                                                : &baemin_14;
+                                                                : &toybox_20;
   FontMetrics metrics;
   metrics.ascender = data->ascender;
   // 'H' stands in for cap height: a flat-topped capital with no overshoot, so it
@@ -108,10 +108,10 @@ void verifyCutMetrics() {
     const toybox::CutMetrics* cut;
   };
   const Pair pairs[] = {
-      {"baemin_10", &baemin_10, &tileFamily, &toybox::kTileCut},
-      {"baemin_12", &baemin_12, &buttonFamily, &toybox::kButtonCut},
-      {"baemin_14", &baemin_14, &uiFamily, &toybox::kUiCut},
-      {"baemin_18", &baemin_18, &displayFamily, &toybox::kDisplayCut},
+      {"toybox_10", &toybox_10, &tileFamily, &toybox::kTileCut},
+      {"toybox_14", &toybox_14, &buttonFamily, &toybox::kButtonCut},
+      {"toybox_20", &toybox_20, &uiFamily, &toybox::kUiCut},
+      {"toybox_30", &toybox_30, &displayFamily, &toybox::kDisplayCut},
       {"display_sans_40", &display_sans_40, &largeFamily, &toybox::kLargeCut},
       {"display_sans_56", &display_sans_56, &hugeFamily, &toybox::kHugeCut},
       {"instrument_10", &instrument_10, &serifSmallFamily, &toybox::kSerifSmallCut},
