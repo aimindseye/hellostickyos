@@ -687,9 +687,10 @@ inline void renderHome(GfxRenderer& r, int selectedIndex, const std::string& rec
   const bool gamesUnlocked = access == GameAccess::Open;
   drawRoundRect(r, l.questPill.x, l.questPill.y, l.questPill.w, l.questPill.h, 16, 2, true);
 
+  const int goalsNeeded = gate.config().goalRule().required;
+  const int goalsDone = std::min(gate.completedQuestCount(), goalsNeeded);
   char goalProgress[48];
-  std::snprintf(goalProgress, sizeof(goalProgress), "Today's goal: %d of %d complete",
-                gate.completedQuestCount(), gate.config().questsRequired);
+  std::snprintf(goalProgress, sizeof(goalProgress), "Today's goal: %d of %d complete", goalsDone, goalsNeeded);
   const char* questLabel = gamesUnlocked ? "Games unlocked  ·  Today's goal"
                            : access == GameAccess::QuietHours ? "Quiet hours  ·  Today's goal"
                            : access == GameAccess::ClockNeeded ? "Set the clock  ·  Today's goal"
@@ -701,8 +702,7 @@ inline void renderHome(GfxRenderer& r, int selectedIndex, const std::string& rec
   const int barW = l.questPill.w - 36;
   const int barY = l.questPill.y + l.questPill.h - 14;
   drawRoundRect(r, barX, barY, barW, 8, 4, 1, true);
-  const int filled = (barW - 2) * std::min(gate.completedQuestCount(), gate.config().questsRequired) /
-                     gate.config().questsRequired;
+  const int filled = (barW - 2) * goalsDone / goalsNeeded;
   if (filled > 0) fillRoundRect(r, barX + 1, barY + 1, filled, 6, 3, true);
 
   // 5. 2x3 Bento Grid Tiles

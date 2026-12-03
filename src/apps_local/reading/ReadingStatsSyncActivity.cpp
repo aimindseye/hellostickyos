@@ -1,19 +1,23 @@
 #include "ReadingStatsSyncActivity.h"
 
 #include <I18n.h>
-#include <KOReaderCredentialStore.h>
 #include <Memory.h>
+#if !FREEINK_DEVICE_STICKY
+#include <KOReaderCredentialStore.h>
 #include <TrustedTime.h>
 #include <WiFi.h>
+#endif
 
 #include "../ui/PixelMenuTheme.h"
-#include "DevMode.h"
 #include "ReadingStatsStore.h"
+#include "components/UITheme.h"
+#if !FREEINK_DEVICE_STICKY
+#include "DevMode.h"
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/settings/KOReaderSettingsActivity.h"
-#include "components/UITheme.h"
 #include "network/WifiPowerSaveGuard.h"
+#endif
 
 using readingstats::cloud::Result;
 namespace fui = freeink::ui;
@@ -24,6 +28,7 @@ void ReadingStatsSyncActivity::onEnter() {
 }
 void ReadingStatsSyncActivity::onExit() {
   if (crossink) crossink->cancel();
+#if !FREEINK_DEVICE_STICKY
   if (importer) {
     importer->cancel();
     importer.reset();
@@ -37,11 +42,14 @@ void ReadingStatsSyncActivity::onExit() {
     progress.reset();
   }
   client.close();
+#endif
   Activity::onExit();
+#if !FREEINK_DEVICE_STICKY
   if (ownsWifi && !devmode::holdsRadio()) {
     WiFi.disconnect(false);
     silentRestart();
   }
+#endif
 }
 const char* ReadingStatsSyncActivity::message() const {
   if (fromCrossInk) {
@@ -62,8 +70,10 @@ const char* ReadingStatsSyncActivity::message() const {
         return tr(STR_READING_STORAGE_ERROR);
     }
   }
+#if !FREEINK_DEVICE_STICKY
   if (phase == Phase::Progress && result != Result::Idle && result != Result::Busy && result != Result::Success)
     return tr(STR_READING_SYNC_PROGRESS_FAILED);
+#endif
   switch (result) {
     case Result::Idle:
       return tr(STR_READING_SYNC_HELP);
@@ -123,6 +133,12 @@ void ReadingStatsSyncActivity::start() {
     requestUpdate();
     return;
   }
+#if FREEINK_DEVICE_STICKY
+  RenderLock lock;
+  result = Result::NoCredentials;
+  ready = false;
+  requestUpdate();
+#else
   client.close();
   importer.reset();
   uploader.reset();
@@ -132,7 +148,7 @@ void ReadingStatsSyncActivity::start() {
     phase = Phase::UploadStats;
   }
   cancelFlag = false;
-  if (!KOREADER_STORE.hasCredentials()) {
+  if (BoardConfig::isSticky() || !KOREADER_STORE.hasCredentials()) {
     RenderLock lock;
     result = Result::NoCredentials;
     ready = false;
@@ -167,7 +183,9 @@ void ReadingStatsSyncActivity::start() {
     } else
       beginDownload();
   });
+#endif
 }
+#if !FREEINK_DEVICE_STICKY
 void ReadingStatsSyncActivity::beginDownload() {
   uploader = makeUniqueNoThrow<readingstats::cloud::Uploader>();
   if (!uploader) {
@@ -202,6 +220,7 @@ bool ReadingStatsSyncActivity::cancelRequest(void* context) {
   }
   return self.cancelFlag;
 }
+#endif
 void ReadingStatsSyncActivity::action(fui::ActionId selected) {
   switch (selected) {
     case readingui::ImportStart:
@@ -210,8 +229,9 @@ void ReadingStatsSyncActivity::action(fui::ActionId selected) {
     case readingui::ImportDone:
       done();
       return;
+#if !FREEINK_DEVICE_STICKY
     case readingui::ImportSetup: {
-      if (result == Result::Busy) return;
+      if (BoardConfig::isSticky() || result == Result::Busy) return;
       auto settings = makeUniqueNoThrow<KOReaderSettingsActivity>(renderer, mappedInput);
       if (!settings) {
         LOG_ERR("STATS-SYNC", "OOM: account settings");
@@ -225,6 +245,7 @@ void ReadingStatsSyncActivity::action(fui::ActionId selected) {
       });
       return;
     }
+#endif
     default:
       return;
   }
@@ -264,6 +285,7 @@ void ReadingStatsSyncActivity::loop() {
     }
     return;
   }
+#if !FREEINK_DEVICE_STICKY
   if (result == Result::Busy && !waitingWifi) {
     if (!ready) requestUpdateAndWait();
     if (cancelFlag) {
@@ -349,6 +371,7 @@ void ReadingStatsSyncActivity::loop() {
     }
     return;
   }
+#endif
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     action(result == Result::Success ? readingui::ImportDone : readingui::ImportStart);
     return;
@@ -375,8 +398,11 @@ void ReadingStatsSyncActivity::render(RenderLock&&) {
                                             : readingui::ImportState::Error;
   model.message = message();
   model.books = books;
+#if !FREEINK_DEVICE_STICKY
   model.progress = phase == Phase::Progress;
-  model.setup = !fromCrossInk && (!KOREADER_STORE.hasCredentials() || result == Result::AuthFailed);
+  model.setup = !BoardConfig::isSticky() && !fromCrossInk &&
+                (!KOREADER_STORE.hasCredentials() || result == Result::AuthFailed);
+#endif
   if (fromCrossInk) {
     model.title = tr(STR_CROSSINK_HISTORY);
     model.headline = tr(STR_CROSSINK_HISTORY);

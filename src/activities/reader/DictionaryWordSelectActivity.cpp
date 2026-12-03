@@ -37,6 +37,7 @@ void DictionaryWordSelectActivity::performLookup() {
     popupMsg = StrId::STR_DICT_LOOKING_UP;
     popup = Popup::Busy;
   }
+  if (!readerTitle.empty()) requestUpdateAndWait();
   if (!dictOpenAttempted) {
     dictOpenAttempted = true;
     dictOpenOk = dict.open(dictionaryName);
@@ -45,11 +46,13 @@ void DictionaryWordSelectActivity::performLookup() {
     // the sidecar ourselves, which is handled below.
     dictNeedsIndex = dictOpenOk && dict.needsIndex();
   }
-  {
-    RenderLock lock;
-    popupMsg = dictNeedsIndex ? StrId::STR_DICT_INDEXING : StrId::STR_DICT_LOOKING_UP;
+  if (dictNeedsIndex || readerTitle.empty()) {
+    {
+      RenderLock lock;
+      popupMsg = dictNeedsIndex ? StrId::STR_DICT_INDEXING : StrId::STR_DICT_LOOKING_UP;
+    }
+    requestUpdateAndWait();
   }
-  requestUpdateAndWait();  // paint the page + busy popup before blocking on SD
 
   bool ok = dictOpenOk;
   Dictionary::IndexResult indexResult = Dictionary::IndexResult::Ok;
@@ -78,17 +81,18 @@ void DictionaryWordSelectActivity::performLookup() {
         renderer, mappedInput, std::move(headword), std::move(definition), dict.definitionsAreHtml(), notice);
     if (!activity) {
       LOG_ERR("DICT", "OOM: definition activity");
+      RenderLock lock;
       popup = Popup::Error;
       popupMsg = StrId::STR_DICT_LOW_MEMORY;
-      popupTime = millis();
-      requestUpdate();
+      showLookupResult();
       return;
     }
     if (readerTitle.empty()) {
       activity->enableLookup(dict, lookupText);
     } else {
       RenderLock lock;
-      activity->setReaderBackdrop(std::move(page), marginLeft, marginTop, readerTitle, dictionaryName);
+      activity->setReaderBackdrop(std::move(page), marginLeft, marginTop, readerTitle, dictionaryName,
+                                  std::move(readerHighlights));
     }
     if (source) {
       source->purpose = translate ? vocabulary::Purpose::Language : vocabulary::Purpose::Vocabulary;
@@ -101,6 +105,7 @@ void DictionaryWordSelectActivity::performLookup() {
   // Name the failure: a genuine miss is "Not found"; a word that WAS found but
   // couldn't be read is a real error — and we distinguish decompression from a
   // low-memory allocation from a generic read error.
+  RenderLock lock;
   if (!ok) {
     popup = Popup::Error;
     // An index build allocates a scan buffer, so it fails the same way lookups
@@ -138,6 +143,22 @@ void DictionaryWordSelectActivity::performLookup() {
         break;
     }
   }
+  showLookupResult();
+}
+
+void DictionaryWordSelectActivity::showLookupResult() {
+  if (!readerTitle.empty()) {
+    const char* message = I18N.get(popupMsg);
+    if (popup == Popup::NotFound)
+      message = "No definition found";
+    else if (!dictOpenOk && !dictionaryName[0])
+      message = "Ask a parent to set up a dictionary";
+    else if (!dictOpenOk)
+      message = "Could not open the selected dictionary. Check its files on the SD card.";
+    static constexpr const char* options[] = {"Done"};
+    lookupResult.showMessage(tr(STR_WORD_DEFINE), message, options, 1, 0, [](int) {});
+    lookupResult.useBottomSheet();
+  }
   popupTime = millis();
   requestUpdate();
 }
@@ -149,6 +170,11 @@ void DictionaryWordSelectActivity::loop() {
     return;
   }
   if (popup == Popup::NotFound || popup == Popup::Error) {
+    if (!readerTitle.empty()) {
+      RenderLock lock;
+      if (lookupResult.handleInput(mappedInput, [this] { requestUpdate(); }) && !lookupResult.isActive()) finish();
+      return;
+    }
     if (millis() - popupTime >= POPUP_DURATION_MS) {
       ActivityResult res;
       res.isCancelled = true;
@@ -168,12 +194,9 @@ void DictionaryWordSelectActivity::render(RenderLock&&) {
   if (page) page->render(renderer, fontId, marginLeft, marginTop);
 
   if (!readerTitle.empty()) hellosticky::stationery::header(renderer, readerTitle.c_str(), nullptr, false);
+  if (lookupResult.processRender(renderer, mappedInput)) return;
   if (popup != Popup::None) {
-    const char* message = I18N.get(popupMsg);
-    if (!readerTitle.empty() && popup == Popup::NotFound) message = "No definition found";
-    if (!readerTitle.empty() && popup == Popup::Error && !dictOpenOk)
-      message = "Ask a parent to set up a dictionary";
-    GUI.drawPopup(renderer, message);
+    GUI.drawPopup(renderer, I18N.get(popupMsg));
     return;
   }
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);

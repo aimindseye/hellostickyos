@@ -611,7 +611,7 @@ int CrossPointSettings::getReaderFontId() const {
 
   // Missing SD resources never erase the desired family or point size.
   // Ubuntu is always resident and can render without a card font.
-  return UI_12_FONT_ID;
+  return builtinReaderFontId(fontPointSize);
 }
 
 int CrossPointSettings::getHighlightFontId() const {

@@ -18,6 +18,7 @@
 #include "../ui/Dashboard.h"
 #include "../ui/FitText.h"
 #include "../ui/PixelMenuTheme.h"
+#include "DeckTitle.h"
 #include "FlashHistoryActivity.h"
 #include "FlashSettingsActivity.h"
 #include "hellosticky/stationery_shell.h"
@@ -26,11 +27,17 @@
 extern SdCardFontSystem sdFontSystem;
 
 namespace fui = freeink::ui;
+namespace learning = hellosticky::learning;
 namespace {
 bool supported(std::string_view name) {
   for (const char* ext : {".apkg", ".colpkg", ".anki2", ".anki21", ".csv", ".tsv", ".txt"})
     if (FsHelpers::checkFileExtension(name, ext)) return true;
   return false;
+}
+int deckSubject(const flashcards::DeckInfo& deck) {
+  const auto filename = std::string_view(deck.source).substr(deck.source.rfind('/') + 1);
+  const int fromSource = learning::subjectForDeck(filename);
+  return fromSource == learning::otherSubject ? learning::subjectForDeck(deck.name) : fromSource;
 }
 bool inside(fui::Rect r, int x, int y) { return x >= r.x && y >= r.y && x < r.right() && y < r.bottom(); }
 }  // namespace
@@ -41,11 +48,36 @@ std::unique_ptr<Activity> FlashcardsActivity::create(GfxRenderer& r, MappedInput
 }
 bool FlashcardsActivity::drawsOwnStationeryFrame() const { return BoardConfig::isSticky(); }
 
+bool FlashcardsActivity::choosingSubject() const {
+  return BoardConfig::isSticky() && !today && subject < 0 && path == hellosticky::sd::decks();
+}
+
+int FlashcardsActivity::subjectAt(int row) const {
+  for (size_t n = 0; n < availableSubjects.size(); ++n)
+    if (availableSubjects[n] && row-- == 0) return n;
+  return -1;
+}
+
+void FlashcardsActivity::openVisibleRow(int row) {
+  if (!choosingSubject()) {
+    activateIndex(visibleIndex(row));
+    return;
+  }
+  const int chosen = subjectAt(row);
+  if (chosen < 0) return;
+  subject = chosen;
+  page = 0;
+  requestUpdate();
+}
+
 bool FlashcardsActivity::visible(const flashcards::DeckInfo& deck) const {
-  return !BoardConfig::isSticky() || !today || (!deck.folder && deck.ready && deck.due + deck.fresh > 0);
+  if (!BoardConfig::isSticky()) return true;
+  if (today) return !deck.folder && deck.ready && deck.due + deck.fresh > 0;
+  return subject < 0 || path != hellosticky::sd::decks() || deckSubject(deck) == subject;
 }
 
 int FlashcardsActivity::visibleCount() const {
+  if (choosingSubject()) return std::count(availableSubjects.begin(), availableSubjects.end(), true);
   return std::count_if(entries.begin(), entries.end(), [this](const auto& deck) { return visible(deck); });
 }
 
@@ -72,6 +104,9 @@ void FlashcardsActivity::onExit() {
 }
 void FlashcardsActivity::scan() {
   entries.clear();
+  availableSubjects.fill(false);
+  const bool sticky = BoardConfig::isSticky();
+  const bool groupEntries = sticky && path == hellosticky::sd::decks();
   page = 0;
   error = false;
   HalFile directory = Storage.open(path.c_str());
@@ -93,7 +128,10 @@ void FlashcardsActivity::scan() {
       if (catalog.describe(item.source.c_str(), item)) item.folder = false;
     } else if (catalog.findImported(item.source.c_str(), cache, sizeof(cache)))
       catalog.describe(cache, item);
-    if (!item.ready && !item.folder) {
+    if (groupEntries) availableSubjects[deckSubject(item)] = true;
+    if (sticky && !item.folder) {
+      item.name = flashcards::displayDeckTitle(item.name.empty() ? std::string_view(buffer) : std::string_view(item.name));
+    } else if (!item.ready && !item.folder) {
       const auto dot = item.name.rfind('.');
       if (dot != std::string::npos) item.name.resize(dot);
     }
@@ -122,8 +160,13 @@ void FlashcardsActivity::onBackButton() {
       if (path != hellosticky::sd::decks()) {
         path.resize(path.rfind('/'));
         scan();
-      } else
+      } else if (subject >= 0) {
+        subject = -1;
+        page = 0;
+        requestUpdate();
+      } else {
         shelf::leave(renderer, mappedInput);
+      }
       return;
   }
 }
@@ -251,7 +294,9 @@ bool FlashcardsActivity::handleCustomInput() {
     input.touchY = y;
     const auto event = sidebuttons::route(interactions, input, mappedInput, *this);
     if (event.action == flashui::Tab && BoardConfig::isSticky()) {
-      today = event.value == 0;
+      const bool showToday = event.value == 0;
+      if (today != showToday) subject = -1;
+      today = showToday;
       page = 0;
       if (today && path != hellosticky::sd::decks()) {
         path = hellosticky::sd::decks();
@@ -262,8 +307,8 @@ bool FlashcardsActivity::handleCustomInput() {
       auto child = FlashSettingsActivity::create(renderer, mappedInput);
       if (child) startActivityForResult(std::move(child), [this](const ActivityResult&) { requestUpdate(); });
     } else if (event.action == flashui::OpenDeck)
-      activateIndex(visibleIndex(page * flashui::libraryCapacity(toybox::makeTarget(renderer).deviceContext(),
-                                                               BoardConfig::isSticky()) + event.value));
+      openVisibleRow(page * flashui::libraryCapacity(toybox::makeTarget(renderer).deviceContext(),
+                                                      BoardConfig::isSticky()) + event.value);
     else if (event.action == flashui::History) {
       auto child = FlashHistoryActivity::create(renderer, mappedInput);
       if (child) startActivityForResult(std::move(child), [this](const ActivityResult&) { scan(); });
@@ -313,17 +358,25 @@ void FlashcardsActivity::render(RenderLock&&) {
   toybox::Screen screen(frame);
   interactionsReady = false;
   if (view == View::Browse) {
-    target.setFont(4, SMALL_FONT_ID);
+    if (!BoardConfig::isSticky()) target.setFont(4, SMALL_FONT_ID);
     flashui::LibraryModel model;
     model.error = error;
     model.folder = path.c_str();
     model.totalDecks = entries.size();
+    model.subjectPicker = choosingSubject();
+    if (subject >= 0 && path == hellosticky::sd::decks()) model.subjectName = learning::subjectLabels[subject];
     const int capacity = flashui::libraryCapacity(target.deviceContext(), BoardConfig::isSticky());
     model.pages = std::max(1, (visibleCount() + capacity - 1) / capacity);
     page = std::clamp(page, 0, model.pages - 1);
     model.page = page;
     for (const auto& d : entries) model.today += d.due + d.fresh;
     for (int n = page * capacity; n < page * capacity + capacity; ++n) {
+      if (model.subjectPicker) {
+        const int group = subjectAt(n);
+        if (group < 0) break;
+        deckRows[model.count++] = {learning::subjectLabels[group]};
+        continue;
+      }
       const auto at = visibleIndex(n);
       if (at < 0) break;
       const auto& d = entries[at];
@@ -331,9 +384,9 @@ void FlashcardsActivity::render(RenderLock&&) {
     }
     model.rows = deckRows;
     if (BoardConfig::isSticky()) {
-      const bool inFolder = path != hellosticky::sd::decks();
-      hellosticky::stationery::header(renderer, "Study", inFolder ? "‹ Decks" : nullptr);
-      flashui::stickyLibrary(screen, model, today, inFolder);
+      const bool canGoBack = subject >= 0 || path != hellosticky::sd::decks();
+      hellosticky::stationery::header(renderer, "Study", canGoBack ? "‹ Decks" : nullptr);
+      flashui::stickyLibrary(screen, model, today, canGoBack);
     } else
       flashui::library(screen, model);
   } else if (view == View::Help) {

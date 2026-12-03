@@ -30,7 +30,9 @@
 #include "home/HomeActivity.h"
 #include "library/LibraryListActivity.h"
 #include "library/StickyLibraryActivity.h"
+#if !FREEINK_DEVICE_STICKY
 #include "network/CrossPointWebServerActivity.h"
+#endif
 #include "network/UsbDriveActivity.h"
 #include "reader/ReaderActivity.h"
 #include "util/ScreenshotUtil.h"
@@ -566,13 +568,21 @@ void ActivityManager::replaceActivity(std::unique_ptr<Activity>&& newActivity) {
 }
 
 void ActivityManager::goToFileTransfer() {
-  replaceActivity(std::make_unique<CrossPointWebServerActivity>(renderer, mappedInput));
+#if !FREEINK_DEVICE_STICKY
+  if (!BoardConfig::isSticky()) replaceActivity(std::make_unique<CrossPointWebServerActivity>(renderer, mappedInput));
+#endif
 }
 
 void ActivityManager::goToJoinNetwork() {
-  // Post heap-defrag reboot: enter the web-server activity straight in Join
-  // Network mode (skips mode selection, does not reboot again).
-  replaceActivity(std::make_unique<CrossPointWebServerActivity>(renderer, mappedInput, /*startInJoinNetwork=*/true));
+#if !FREEINK_DEVICE_STICKY
+  if (!BoardConfig::isSticky()) {
+    // Resume File Transfer after its heap-defrag reboot.
+    replaceActivity(std::make_unique<CrossPointWebServerActivity>(renderer, mappedInput, /*startInJoinNetwork=*/true));
+    return;
+  }
+#endif
+  // A boot snapshot from an earlier Sticky firmware can still request this screen.
+  goHome();
 }
 
 void ActivityManager::goToUsbDrive() {

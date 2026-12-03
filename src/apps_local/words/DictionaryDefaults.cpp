@@ -4,6 +4,7 @@
 
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "CrossPointSettings.h"
 #include "util/DictionaryRegistry.h"
@@ -29,9 +30,9 @@ bool select(char* selected, const char* preferred, const char* legacy = nullptr)
 
 }  // namespace
 
-bool apply(CrossPointSettings& settings) {
-  const char* definition;
-  const char* translation;
+bool apply(CrossPointSettings& settings, bool useOnlyInstalledDefinition) {
+  const char* definition = nullptr;
+  const char* translation = nullptr;
   const char* legacy = nullptr;
   switch (static_cast<Language>(settings.language)) {
     case Language::ES:
@@ -45,12 +46,27 @@ bool apply(CrossPointSettings& settings) {
       break;
     default:
       // Other interface languages have no bundled monolingual default.
-      return false;
+      break;
   }
   bool changed = false;
-  if (settings.dictionaryAuto && !settings.dictionaryName[0])
-    changed |= select(settings.dictionaryName, definition, legacy);
-  if (settings.translationDictionaryAuto && !settings.translationDictionaryName[0])
+  if (settings.dictionaryAuto && !settings.dictionaryName[0]) {
+    if (definition) changed |= select(settings.dictionaryName, definition, legacy);
+    if (useOnlyInstalledDefinition && !settings.dictionaryName[0]) {
+      std::vector<DictionaryEntry> entries;
+      DictionaryRegistry::discover(entries);
+      const DictionaryEntry* only = nullptr;
+      for (const auto& entry : entries) {
+        if (entry.name.size() >= sizeof(settings.dictionaryName) || entry.name.compare(0, 8, "WikDict ") == 0) continue;
+        if (only && only->name != entry.name) {
+          only = nullptr;
+          break;
+        }
+        only = &entry;
+      }
+      if (only) changed |= select(settings.dictionaryName, only->name.c_str());
+    }
+  }
+  if (translation && settings.translationDictionaryAuto && !settings.translationDictionaryName[0])
     changed |= select(settings.translationDictionaryName, translation);
   return changed;
 }

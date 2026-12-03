@@ -117,6 +117,7 @@ struct Model {
   pet::Tab tab = pet::Tab::Pet;
   pet::View memoryReturn = pet::View::Memories, lifeReturn = pet::View::Lives;
   pet::Mode selectedMode = pet::Mode::Relaxed;
+  bool relaxedOnly = false;
   dateformat::Order dateOrder = dateformat::Order::DayMonthYear;
   pet::Game selectedGame = pet::Game::Pairs;
   CatalogFilter catalogFilter = CatalogFilter::Unowned;

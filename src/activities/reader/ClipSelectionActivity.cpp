@@ -439,6 +439,13 @@ ClippingResult::Action ClipSelectionActivity::selectionAction(const int index) c
   return index == 0 ? ClippingResult::Action::Translate : ClippingResult::Action::Lookup;
 }
 
+int ClipSelectionActivity::selectionActionAt(const int x, const int y) const {
+  const auto area = actionRect();
+  if (!readerTitle.empty() && mode == Mode::Lookup) return selectionGeometry::contains(area, x, y) ? 0 : -1;
+  return selectionGeometry::actionAt(area, UITheme::getInstance().getMetrics().menuSpacing, x, y,
+                                     selectionActionCount());
+}
+
 void ClipSelectionActivity::confirmSelection(const ClippingResult::Action action) {
   if (rangeStart < 0) {
     rangeStart = selected;
@@ -450,8 +457,10 @@ void ClipSelectionActivity::confirmSelection(const ClippingResult::Action action
   const int last = std::max(rangeStart, selected);
   if (selectionActionCount() == 1 && action != selectionAction(0)) return;
   if (selectionActionCount() > 1 && action == ClippingResult::Action::Clip) return;
+  const bool lookup = action == ClippingResult::Action::Lookup || action == ClippingResult::Action::Translate;
+  const bool captureSentence = lookup && readerTitle.empty();
   int before = first, after = last;
-  if ((action == ClippingResult::Action::Lookup || action == ClippingResult::Action::Translate)) {
+  if (captureSentence) {
     while (before > 0 && !words[before].paragraphStart && !vocabulary::sentenceEnd(words[before - 1].text)) --before;
     while (after + 1 < static_cast<int>(wordCount) && !words[after + 1].paragraphStart &&
            !vocabulary::sentenceEnd(words[after].text))
@@ -462,8 +471,7 @@ void ClipSelectionActivity::confirmSelection(const ClippingResult::Action action
   const auto heap = HalMemory::getDefaultHeap();
   const bool lowMemory = !clippingText::exportHeapReady(
       heap.freeBytes, heap.largestBlockBytes, CLIPPING_TEXT_MAX, last - first + 1,
-      (action == ClippingResult::Action::Lookup || action == ClippingResult::Action::Translate) ? after - before + 1
-                                                                                                : 0);
+      captureSentence ? after - before + 1 : 0);
   if (lowMemory || !buildSelectedText(first, last, result.text)) {
     static constexpr StrId OPTIONS[] = {StrId::STR_BACK};
     actionPopup.show(lowMemory ? StrId::STR_MEMORY_ERROR : StrId::STR_CLIPPING_TOO_LONG, OPTIONS, 1, 0, [](int) {});
@@ -471,10 +479,12 @@ void ClipSelectionActivity::confirmSelection(const ClippingResult::Action action
     return;
   }
   result.startPageOffset = words[first].pageOffset;
-  if ((action == ClippingResult::Action::Lookup || action == ClippingResult::Action::Translate)) {
+  if (lookup) {
     const auto span = wordedges::trim(result.text.c_str());
     result.text.resize(span.end);
     result.text.erase(0, span.first);
+  }
+  if (captureSentence) {
     result.sentenceFragment = (before == 0 && !words[before].paragraphStart) ||
                               (after + 1 == static_cast<int>(wordCount) && !vocabulary::sentenceEnd(words[after].text));
     if (!buildSelectedText(before, after, result.sentence)) {
@@ -486,6 +496,30 @@ void ClipSelectionActivity::confirmSelection(const ClippingResult::Action action
   result.startWordIndex = words[first].pageWordIndex;
   result.endWordIndex = words[last].pageWordIndex;
   result.wordCount = static_cast<uint16_t>(last - first + 1);
+  if (lookup && !readerTitle.empty()) {
+    result.lookupPageOffset = std::clamp<int>(currentPageOffset, result.startPageOffset, result.endPageOffset);
+    int previousRow = -1;
+    for (int i = first; i <= last; ++i) {
+      const auto& word = words[i];
+      if (word.pageOffset != result.lookupPageOffset) continue;
+      const auto rect = lookupRect(word);
+      const auto cap = capRect(word);
+      const int x = cap.width > 0 ? std::min(rect.x, cap.x) : rect.x;
+      const int y = cap.width > 0 ? std::min(rect.y, cap.y) : rect.y;
+      const int right = std::max(rect.x + rect.width, cap.x + cap.width);
+      const int bottom = std::max(rect.y + rect.height, cap.y + cap.height);
+      if (word.row != previousRow) {
+        result.lookupHighlights.push_back({x, y, right - x, bottom - y});
+        previousRow = word.row;
+      } else {
+        auto& highlight = result.lookupHighlights.back();
+        const int left = std::min(highlight.x, x);
+        const int top = std::min(highlight.y, y);
+        highlight = {left, top, std::max(highlight.x + highlight.width, right) - left,
+                     std::max(highlight.y + highlight.height, bottom) - top};
+      }
+    }
+  }
   result.startOffset = UINT32_MAX;
   result.endOffset = 0;
   for (int i = first; i <= last; ++i) {
@@ -558,8 +592,7 @@ void ClipSelectionActivity::loop() {
       return;
     }
     if (rangeStart >= 0) {
-      const int action = selectionGeometry::actionAt(actionRect(), UITheme::getInstance().getMetrics().menuSpacing,
-                                                     touchX, touchY, selectionActionCount());
+      const int action = selectionActionAt(touchX, touchY);
       if (action >= 0) {
         confirmSelection(selectionAction(action));
         return;
@@ -619,10 +652,7 @@ void ClipSelectionActivity::loop() {
     return;
   } else if (mappedInput.wasScreenTouchPressed(touchX, touchY)) {
     if (rangeStart >= 0) {
-      const Rect actions = actionRect();
-      if (selectionGeometry::actionAt(actions, UITheme::getInstance().getMetrics().menuSpacing, touchX, touchY,
-                                      selectionActionCount()) >= 0)
-        return;
+      if (selectionActionAt(touchX, touchY) >= 0) return;
       const int first = std::min(rangeStart, selected);
       const int last = std::max(rangeStart, selected);
       for (int endpoint = 0; endpoint < 2; ++endpoint) {

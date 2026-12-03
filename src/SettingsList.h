@@ -15,7 +15,6 @@
 
 #include "CrossPointSettings.h"
 #include "HomeButtonSettings.h"
-#include "KOReaderCredentialStore.h"
 #include "ReaderFontSizes.h"
 #include "SideButtonSettings.h"
 #include "activities/settings/SettingsActivity.h"

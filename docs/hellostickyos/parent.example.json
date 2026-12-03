@@ -1,13 +1,14 @@
 {
   "network": {
     "timezone": "America/New_York",
+    "wifi_auto_connect": false,
     "wifi_ssid": "",
     "wifi_password": ""
   },
   "study_to_play": {
     "enabled": true,
     "reset_hour_local": 4,
-    "quests_required_to_unlock_games": 1,
+    "goal_rule": "any_one",
     "quest_options": {
       "reading_minutes": 15,
       "min_page_turn_sec": 15,

@@ -9,6 +9,7 @@
 
 #include "activities/Activity.h"
 #include "apps_local/words/VocabularyStorage.h"
+#include "components/OptionPopup.h"
 #include "util/Dictionary.h"
 
 // Controller for dictionary lookup: renders the background page, runs the
@@ -21,7 +22,9 @@ class DictionaryWordSelectActivity final : public Activity {
                                         std::unique_ptr<Page> page, int marginLeft, int marginTop,
                                         std::string lookupText = {}, std::unique_ptr<vocabulary::Context> source = {},
                                         std::string sourceLanguage = {}, bool captureRequested = false,
-                                        bool translate = false, const char* dictionary = nullptr, std::string readerTitle = {})
+                                        bool translate = false, const char* dictionary = nullptr,
+                                        std::string readerTitle = {},
+                                        std::vector<ReaderLookupHighlight> highlights = {})
       : Activity("DictionaryWordSelect", renderer, mappedInput),
         page(std::move(page)),
         marginLeft(marginLeft),
@@ -31,7 +34,9 @@ class DictionaryWordSelectActivity final : public Activity {
         sourceLanguage(std::move(sourceLanguage)),
         captureRequested(captureRequested),
         translate(translate),
-        dictionaryOverride(dictionary != nullptr), readerTitle(std::move(readerTitle)) {
+        dictionaryOverride(dictionary != nullptr),
+        readerTitle(std::move(readerTitle)),
+        readerHighlights(std::move(highlights)) {
     if (dictionary) std::snprintf(dictionaryName, sizeof(dictionaryName), "%s", dictionary);
   }
 
@@ -44,6 +49,7 @@ class DictionaryWordSelectActivity final : public Activity {
   enum class Popup : uint8_t { None, Busy, NotFound, Error };
 
   void performLookup();
+  void showLookupResult();
 
   std::unique_ptr<Page> page;
   const int marginLeft;
@@ -58,12 +64,14 @@ class DictionaryWordSelectActivity final : public Activity {
   const bool dictionaryOverride;
   char dictionaryName[32]{};
   std::string readerTitle;
+  std::vector<ReaderLookupHighlight> readerHighlights;
   bool lookupPending = false;
   Dictionary dict;
   bool dictOpenAttempted = false;
   bool dictOpenOk = false;
   bool dictNeedsIndex = false;
 
+  OptionPopup lookupResult;
   Popup popup = Popup::None;
   StrId popupMsg = StrId::STR_DICT_NOT_FOUND;
   unsigned long popupTime = 0;

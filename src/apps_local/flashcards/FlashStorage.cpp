@@ -1,6 +1,7 @@
 #include "FlashStorage.h"
 
 #include <Arduino.h>
+#include <BoardConfig.h>
 #include <FsHelpers.h>
 #include <Logging.h>
 
@@ -77,11 +78,14 @@ bool Catalog::describe(const char* directory, DeckInfo& info, bool counts) {
   FileSource metadata(meta), noteData(notes);
   if (!deck.openMeta(metadata) || !deck.openDeck(noteData)) return false;
   info.name = deck.meta().name;
-  for (const char* ext : {".csv", ".apkg", ".tsv", ".txt", ".colpkg", ".anki2", ".anki21"})
-    if (FsHelpers::checkFileExtension(info.name, ext)) {
-      info.name.resize(info.name.size() - std::strlen(ext));
-      break;
+  if (!BoardConfig::isSticky()) {
+    for (const char* ext : {".csv", ".apkg", ".tsv", ".txt", ".colpkg", ".anki2", ".anki21"}) {
+      if (FsHelpers::checkFileExtension(info.name, ext)) {
+        info.name.resize(info.name.size() - std::strlen(ext));
+        break;
+      }
     }
+  }
   info.directory = directory;
   info.total = deck.noteCount();
   info.due = info.fresh = 0;

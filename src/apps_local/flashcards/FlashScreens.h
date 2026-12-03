@@ -21,6 +21,8 @@ struct LibraryModel {
   int count = 0, totalDecks = 0, today = 0, page = 0, pages = 1;
   bool error = false;
   const char* folder = "/sd/decks";
+  bool subjectPicker = false;
+  const char* subjectName = nullptr;
 };
 inline constexpr int kMaxLibraryRows = 8;
 int libraryCapacity(const fui::DeviceContext&, bool stationery = false);

@@ -6,6 +6,7 @@
 #include <type_traits>
 #include <utility>
 #include <variant>
+#include <vector>
 
 struct WifiResult {
   bool connected = false;
@@ -41,6 +42,10 @@ struct PageResult {
   uint32_t page = 0;
 };
 
+struct ReaderLookupHighlight {
+  int x, y, width, height;
+};
+
 struct ClippingResult {
   enum class Action : uint8_t { Clip, Lookup, Bookmark, Translate };
   Action action = Action::Clip;
@@ -54,6 +59,8 @@ struct ClippingResult {
   uint16_t wordCount = 0;
   uint32_t startOffset = UINT32_MAX;
   uint32_t endOffset = UINT32_MAX;
+  uint16_t lookupPageOffset = 0;
+  std::vector<ReaderLookupHighlight> lookupHighlights;
 };
 
 struct ProgressChangeResult {

@@ -25,7 +25,7 @@ class ParentSetupActivity final : public Activity {
   const bool confirmOnly;
   bool changingPin = false;
   bool buttonFocus = false;
-  OptionPopup dictionaryPicker;
+  OptionPopup optionPopup;
   std::string status;
 
   void show(View screen);
@@ -37,6 +37,7 @@ class ParentSetupActivity final : public Activity {
   void pickDictionary();
   void saveDictionary(const char* option);
   void activateRow(int index);
+  void pickGoalRule();
   void editGoal(int index);
   void editQuietTime(bool end);
   int rowCount() const;

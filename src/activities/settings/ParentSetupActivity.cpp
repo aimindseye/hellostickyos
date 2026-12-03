@@ -7,8 +7,6 @@
 #include "AboutActivity.h"
 #include "ClockSettingsActivity.h"
 #include "CrossPointSettings.h"
-#include "KOReaderSettingsActivity.h"
-#include "activities/network/CrossPointWebServerActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "apps_local/flashcards/FlashSettingsActivity.h"
@@ -28,8 +26,8 @@ namespace {
 
 constexpr const char* setupRows[] = {"Reading", "Study-to-Play", "Quiet hours", "Wi-Fi", "Clock",
                                      "Card text", "Maintenance", "Change PIN"};
-constexpr const char* readingRows[] = {"Definition dictionary", "Manage fonts", "Reading sync"};
-constexpr const char* maintenanceRows[] = {"File transfer", "Device information"};
+constexpr const char* readingRows[] = {"Definition dictionary", "Manage fonts"};
+constexpr const char* maintenanceRows[] = {"Device information"};
 constexpr const char* quietGroup = "quiet_hours";
 constexpr const char* goalsGroup = "study_to_play";
 constexpr const char* questOptions = "quest_options";
@@ -43,7 +41,6 @@ struct Goal {
 };
 
 constexpr Goal goals[] = {
-    {"Goals needed", "quests_required_to_unlock_games", &config::ParentConfig::questsRequired, 3},
     {"Reading minutes", "reading_minutes", &config::ParentConfig::reqReadingMinutes, 1440, questOptions},
     {"Flashcards reviewed", "flashcards_reviewed", &config::ParentConfig::reqFlashcards, 999, questOptions},
     {"Tutor accuracy %", "tutor_lessons_min_accuracy_pct", &config::ParentConfig::reqTutorAccuracyPct, 100, questOptions},
@@ -189,18 +186,18 @@ void ParentSetupActivity::pickDictionary() {
   }
   if (folders.size() == 1) {
     const char* choices[] = {"Done"};
-    dictionaryPicker.showMessage("Definition dictionary",
+    optionPopup.showMessage("Definition dictionary",
         "Add a StarDict folder with an .idx file and a .dict or .dict.dz file under /sd/dicts.",
         choices, 1, 0, [](int) {});
   } else {
     const auto at = std::find(folders.begin(), folders.end(), SETTINGS.dictionaryName);
     const int selected = at == folders.end() ? -1 : static_cast<int>(at - folders.begin());
-    dictionaryPicker.show("Definition dictionary", "Used when you choose Define in a book", names, selected,
+    optionPopup.show("Definition dictionary", "Used when you choose Define in a book", names, selected,
                           [this, folders = std::move(folders)](int index) {
       if (index >= 0 && index < static_cast<int>(folders.size())) saveDictionary(folders[index].c_str());
     });
   }
-  dictionaryPicker.useBottomSheet();
+  optionPopup.useBottomSheet();
   requestUpdate();
 }
 
@@ -208,11 +205,23 @@ int ParentSetupActivity::rowCount() const {
   switch (view) {
     case View::Setup: return std::size(setupRows);
     case View::Reading: return std::size(readingRows);
-    case View::Goals: return std::size(goals) + 1;
+    case View::Goals: return std::size(goals) + 2;
     case View::QuietHours: return 4;
     case View::Maintenance: return std::size(maintenanceRows);
     default: return 0;
   }
+}
+
+void ParentSetupActivity::pickGoalRule() {
+  const auto& cfg = config::StudyGate::instance().config();
+  std::array<const char*, config::goalRules.size()> labels{};
+  for (size_t i = 0; i < labels.size(); ++i) labels[i] = config::goalRules[i].label;
+  optionPopup.show("Goal rule", labels.data(), labels.size(), cfg.goalRuleIndex, [this](int index) {
+    if (index < 0 || index >= static_cast<int>(config::goalRules.size())) return;
+    status = config::saveParentSetting(goalsGroup, "goal_rule", std::string_view(config::goalRules[index].key))
+                 ? "Saved." : "Could not save parent.json.";
+  });
+  optionPopup.useBottomSheet();
 }
 
 void ParentSetupActivity::editGoal(int index) {
@@ -282,19 +291,19 @@ void ParentSetupActivity::activateRow(int index) {
     case View::Reading:
       if (index == 0) pickDictionary();
       if (index == 1) startActivityForResult(std::make_unique<FontManagementActivity>(renderer, mappedInput), nullptr);
-      if (index == 2) startActivityForResult(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInput), nullptr);
       break;
     case View::Maintenance:
-      if (index == 0)
-        startActivityForResult(std::make_unique<CrossPointWebServerActivity>(renderer, mappedInput), nullptr);
-      if (index == 1) startActivityForResult(std::make_unique<AboutActivity>(renderer, mappedInput), nullptr);
+      if (index == 0) startActivityForResult(std::make_unique<AboutActivity>(renderer, mappedInput), nullptr);
       break;
     case View::Goals:
-      if (index == 0)
+      if (index == 0) {
         status = config::saveParentSetting(goalsGroup, "enabled", !cfg.gateEnabled)
                      ? "Saved." : "Could not save parent.json.";
-      else
-        editGoal(index - 1);
+      } else if (index == 1) {
+        pickGoalRule();
+      } else {
+        editGoal(index - 2);
+      }
       break;
     case View::QuietHours:
       if (index == 0 || index == 3) {
@@ -318,8 +327,8 @@ bool ParentSetupActivity::showsBack() const {
 void ParentSetupActivity::loop() {
   if (!surfaceRevealed()) return;
   RenderLock lock(*this);
-  if (dictionaryPicker.isActive()) {
-    dictionaryPicker.handleInput(mappedInput, [this] { requestUpdate(); });
+  if (optionPopup.isActive()) {
+    optionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
     return;
   }
   const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
@@ -402,8 +411,9 @@ void ParentSetupActivity::render(RenderLock&&) {
     if (view == View::Maintenance) std::copy_n(maintenanceRows, count, labels.begin());
     if (view == View::Goals) {
       labels[0] = toggle("Study-to-Play", cfg.gateEnabled);
-      for (int i = 0; i < count - 1; ++i)
-        labels[i + 1] = std::string(goals[i].label) + "  ·  " + std::to_string(cfg.*goals[i].member);
+      labels[1] = std::string("Goal rule  ·  ") + cfg.goalRule().label;
+      for (size_t i = 0; i < std::size(goals); ++i)
+        labels[i + 2] = std::string(goals[i].label) + "  ·  " + std::to_string(cfg.*goals[i].member);
     }
     if (view == View::QuietHours) {
       labels[0] = toggle("Quiet hours", cfg.quietHoursEnabled);
@@ -418,5 +428,5 @@ void ParentSetupActivity::render(RenderLock&&) {
     const auto label = renderer.truncatedText(paper::labelFont, status.c_str(), width - 2 * paper::contentInset);
     renderer.drawCenteredText(paper::labelFont, height - 53, label.c_str());
   }
-  if (!dictionaryPicker.processRender(renderer, mappedInput)) renderer.displayBuffer();
+  if (!optionPopup.processRender(renderer, mappedInput)) renderer.displayBuffer();
 }

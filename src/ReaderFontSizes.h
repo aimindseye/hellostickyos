@@ -16,8 +16,12 @@
 // therefore come from whichever family is active: the built-in or vector set
 // below, or the .cpfont files a user installed for an SD family.
 
-// The resident Ubuntu fallback reuses the existing 12 pt interface face.
+// Sticky keeps three resident Ubuntu sizes so its reader works without SD fonts.
+#if defined(FREEINK_DEVICE_STICKY) && FREEINK_DEVICE_STICKY
+inline constexpr uint8_t BUILTIN_READER_POINT_SIZES[] = {10, 12, 16};
+#else
 inline constexpr uint8_t BUILTIN_READER_POINT_SIZES[] = {12};
+#endif
 
 // Stable content IDs are backed by the bundled SD family or its resident fallback.
 inline int builtinReaderFontVariant(const int fontId, const float scale) {
@@ -63,6 +67,18 @@ std::vector<uint8_t> readerFontPointSizes(const SdCardFontRegistry* registry, co
 // smaller size. Takes a raw range rather than a vector because getReaderFontId()
 // runs inside the page render loop and must not allocate.
 uint8_t snapToNearestPointSize(const uint8_t* sizes, size_t count, uint8_t pt);
+
+inline int builtinReaderFontId(uint8_t pointSize) {
+#if defined(FREEINK_DEVICE_STICKY) && FREEINK_DEVICE_STICKY
+  const auto size =
+      snapToNearestPointSize(BUILTIN_READER_POINT_SIZES, std::size(BUILTIN_READER_POINT_SIZES), pointSize);
+  if (size == 10) return UI_10_FONT_ID;
+  if (size == 16) return UI_16_FONT_ID;
+#else
+  (void)pointSize;
+#endif
+  return UI_12_FONT_ID;
+}
 
 inline uint8_t snapToNearestPointSize(const std::vector<uint8_t>& sizes, const uint8_t pt) {
   return sizes.empty() ? pt : snapToNearestPointSize(sizes.data(), sizes.size(), pt);

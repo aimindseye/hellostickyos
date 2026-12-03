@@ -11,10 +11,8 @@
 namespace DictionaryRegistry {
 namespace {
 
-// Dictionaries are looked up in both roots, in order. The hidden variant
-// lets users keep the folder out of the file browser (hidden by default,
-// see FileBrowserActivity's showHiddenFiles check).
-constexpr const char* DICT_ROOTS[] = {"/sd/dicts", "/dictionaries", "/.dictionaries"};
+// Keep the established lookup order, then support the alternative SD pack layouts.
+constexpr const char* DICT_ROOTS[] = {"/sd/dicts", "/dictionaries", "/.dictionaries", "/dicts", "/sd/sd/dicts"};
 
 // Find the single .idx stem inside one dictionary folder. Returns false when
 // the folder holds no .idx or more than one distinct stem (ambiguous).

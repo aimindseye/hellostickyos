@@ -1,6 +1,15 @@
 <!-- hellostickyos-changelog -->
 # HelloStickyOS change log
 
+## Alpha update
+
+- Use Relaxed mode for new and existing PET companions. Reading still helps the pet grow.
+- Keep Wi-Fi off by default and give parents a choice of how many daily goals unlock games.
+- Group Tutor lessons and Study decks by subject, show deck titles, and improve EPUB dictionary lookups and search results.
+- Update the child and parent guides, including how to reset the device while keeping SD card content.
+
+See the [HelloStickyOS alpha release notes](docs/hellostickyos/release-notes.md).
+
 ## Pre-alpha source snapshot
 
 - Added the child-focused launcher, common theme, and SD-backed book, deck, and Tutor loading.
