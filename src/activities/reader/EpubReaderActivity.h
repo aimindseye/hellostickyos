@@ -286,11 +286,21 @@ class EpubReaderActivity final : public ReaderActivity {
   std::string loadProtectionError;
 
   bool loadBook() override;
+  bool drawsOwnStationeryFrame() const override;
+  int readerSideInset() const;
+  int readerTopInset() const;
+  void openStickyOptions();
+  void handleStickyOption();
+  int stickyOption = -1;
+  std::string stickyBookTitle;
+  bool bookmarkPreview = false;
   bool handleLoadFailure() override;
   // Wi-Fi join + SNTP for a loan whose date could not be verified, then a
   // clean re-open of the book.
   void beginLoanTimeSync();
-  std::string getBookTitle() const override { return epub ? epub->getTitle() : ""; }
+  std::string getBookTitle() const override {
+    return !stickyBookTitle.empty() ? stickyBookTitle : epub ? epub->getTitle() : "";
+  }
   std::string getBookAuthor() const override { return epub ? epub->getAuthor() : ""; }
   std::string getBookThumbBmpPath() const override { return epub ? epub->getThumbBmpPath() : ""; }
   int getProgressBasisPoints() const override;

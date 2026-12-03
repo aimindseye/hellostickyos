@@ -1,5 +1,7 @@
 #include "KeyboardEntryActivity.h"
 
+#include <BoardConfig.h>
+
 #include <BidiUtils.h>
 #include <HalGPIO.h>
 #include <I18n.h>
@@ -16,6 +18,7 @@
 #include "apps_local/ui/KeyboardViewport.h"
 #include "apps_local/ui/PixelMenuTheme.h"
 #include "components/UITheme.h"
+#include "hellosticky/stationery_shell.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
@@ -846,6 +849,8 @@ void KeyboardEntryActivity::loop() {
   }
 }
 
+bool KeyboardEntryActivity::drawsOwnStationeryFrame() const { return BoardConfig::isSticky(); }
+
 void KeyboardEntryActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
@@ -853,7 +858,8 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   const Rect content = UITheme::getContentArea(renderer);  // bezel-safe content bounds
   const auto& metrics = UITheme::getInstance().getMetrics();
 
-  pixelui::drawHeader(renderer, title.c_str(), true);
+  if (BoardConfig::isSticky()) hellosticky::stationery::mappedCompactHeader(renderer, title.c_str());
+  else pixelui::drawHeader(renderer, title.c_str(), true);
 
   const int lineHeight = renderer.getLineHeight(UI_12_FONT_ID);
   const int inputStartY = inputFieldTop();

@@ -9,144 +9,61 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <deque>
+#include <iterator>
 #include <string>
-#include <map>
 #include <vector>
 
+#include "hellosticky/games_lock.h"
 #include "../activities/ActivityManager.h"
-#include "../activities/DynamicAppActivity.h"
 #include "ShelfFolderActivity.h"
 #include "ShelfHidden.h"
 #include "ShelfOrder.h"
-#include "ShelfState.h"
-#include "appstore/AppStoreActivity.h"
-#include "carnivoro/CarnivoroIcon.h"
-#include "components/icons/listIcons.h"
+#include "connectfour/ConnectFourActivity.h"
 #include "flashcards/FlashcardsActivity.h"
-#include "modules/NativeModule.h"
-#include "notes/NotesActivity.h"
-#include "player/PlayerActivity.h"
-#include "pomodoro/PomodoroIcon.h"
-#include "quotes/QuotesActivity.h"
+#include "hellosticky/hk_study_tutor.h"
+#include "hellosticky/hk_grade6_games.h"
+#include "hellosticky/voice_studio.h"
+#include "pet/PetActivity.h"
+#include "picross/PicrossActivity.h"
 #include "tools/ToolsActivity.h"
+#include "toyboxgames/hanoi/HanoiActivity.h"
 #include "ui/ExtraIcons.h"
-#include "ui/ToyboxIcons.h"
 #include "ui/GameMenuIcons.h"
 #include "ui/NavigationIcons.h"
-#include "wallpapers/WallpapersActivity.h"
-#include "words/WordsActivity.h"
+#include "wordle/WordleActivity.h"
 
 namespace {
 
-// Placeholder for a built-in app that ships as a native module (its original
-// source, built by tools_local/native_modules). The row keeps its title, icon
-// and position, and only appears once the module is on the card: the SD scan
-// swaps in the loader. Never actually called.
-std::unique_ptr<Activity> moduleNotInstalled(GfxRenderer&, MappedInputManager&) { return nullptr; }
-
-// FORK CHANGE: upstream 2.0 artwork (upright flash masks), but every game is a
-// native module fetched by the App Store, so the rows load modules.
 constexpr shelf::Item kGames[] = {
-    {"CHESS", &gameicons::Chess40, &moduleNotInstalled},
-    {"CHECKERS", &gameicons::Checkers40, &moduleNotInstalled},
-    {"GO", &gameicons::Go40, &moduleNotInstalled},
-    {"MINESWEEPER", &gameicons::Minesweeper40, &moduleNotInstalled},
-    {"PICROSS", &gameicons::Picross40, &moduleNotInstalled},
-    {"WORDLE", &gameicons::Wordle40, &moduleNotInstalled},
-    {"2048", &gameicons::Game204840, &moduleNotInstalled},
-    {"THE INTERCEPT", &gameicons::Intercept40, &moduleNotInstalled},
-    {"BATTLESHIP", &gameicons::Battleship40, &moduleNotInstalled},
-    {"SOLITAIRE", &gameicons::Solitaire40, &moduleNotInstalled},
-    {"HEARTS", &gameicons::Hearts40, &moduleNotInstalled},
-    {"MURDLE", &gameicons::Murdle40, &moduleNotInstalled},
-    {"CARNIVORO", &gameicons::Carnivoro40, &moduleNotInstalled},
-    {"CONNECT FOUR", &gameicons::ConnectFour40, &moduleNotInstalled},
-    {"SUDOKU", &gameicons::Sudoku40, &moduleNotInstalled},
-    {"OTHELLO", &navicons::Othello32, &moduleNotInstalled},
-    // FORK CHANGE: games the App Store ships as native modules (or, for DICE, a
-    // small host-API plugin) that used to reach the shelf only as bare
-    // filenames. Registered like the rows above so they keep a real title,
-    // icon and translated label; each stays hidden until its file is on the
-    // card. Appended so saved order and resume positions hold.
-    {"CONNECTIONS", &icon_connections_32, &moduleNotInstalled},
-    {"KNUCKLEBONES", &icon_knucklebones_32, &moduleNotInstalled},
-    {"YAHTZEE", &icon_yahtzee_32, &moduleNotInstalled},
-    {"SEA SALT", &icon_seasalt_32, &moduleNotInstalled},
-    {"TOY BATTLE", &icon_toybattle_32, &moduleNotInstalled},
-    {"TRIVIA", &icon_trivia_32, &moduleNotInstalled},
-    {"UNDERHAND", &icon_underhand_32, &moduleNotInstalled},
-    {"WAVELENGTH", &icon_wavelength_32, &moduleNotInstalled},
-    {"FOREHEAD", &icon_forehead_32, &moduleNotInstalled},
-    {"INSIDER", &icon_insider_32, &moduleNotInstalled},
-    {"DICE", &icon_knucklebones_32, &moduleNotInstalled},
-    {"CASTLE DUEL", &navicons::Chess32, &moduleNotInstalled},
-    {"STICKY LOTUS", &navicons::Cards32, &moduleNotInstalled},
-    {"BLACKJACK", &navicons::Cards32, &moduleNotInstalled},
-    {"TOWER OF HANOI", &navicons::Apps32, &moduleNotInstalled},
-    {"MEMORY", &navicons::Cards32, &moduleNotInstalled},
-    {"CODEBREAKER", &navicons::Check32, &moduleNotInstalled},
-    {"HIGHER OR LOWER", &navicons::Cards32, &moduleNotInstalled},
+    {"PICROSS", &gameicons::Picross40, &PicrossActivity::create, "Picross",
+     "Use the clues beside each row and column to fill the grid. Each number tells you how many squares are filled together. Leave at least one empty square between groups.", true},
+    {"WORDLE", &gameicons::Wordle40, &WordleActivity::create, "Wordle",
+     "Guess the word within six tries. Use the marks after each guess to see which letters are correct, out of place, or absent.", true},
+    {"CONNECT FOUR", &gameicons::ConnectFour40, &ConnectFourActivity::create, "Connect Four",
+     "Drop one piece at a time. Make a line of four of your pieces across, down, or diagonally before your opponent."},
+    {"TOWER OF HANOI", &navicons::Apps32, &HanoiActivity::create, "Tower of Hanoi",
+     "Move the stack to another peg. Move only one disk at a time and always place a smaller disk on a larger one.", true},
+    {"24 MATH", &navicons::Calculator32, &hellosticky::Math24Activity::create, "24 Math",
+     "Combine the four numbers using addition, subtraction, multiplication, or division. Use each number once to make 24."},
+    {"COORD BATTLESHIP", &gameicons::Battleship40, &hellosticky::CoordBattleshipActivity::create, "Coord Battleship",
+     "Find the hidden ships by choosing coordinates. The first number is across and the second is up or down from zero."},
+    {"SPELLING DUEL", &navicons::Paw32, &hellosticky::SpellingDuelActivity::create, "Spelling Duel",
+     "Read the clue and guess letters to spell the hidden word. Each incorrect guess uses one chance."},
+    {"SPY CIPHER", &gameicons::Intercept40, &hellosticky::SpyCipherActivity::create, "Spy Cipher",
+     "Read the coded message and use the clue to choose its decoded answer."},
 };
-// FORK CHANGE (v1.4.13): Voice Notes is hidden from the Apps shelf while its
-// recording/transcription path is being fixed. Its code stays in the tree;
-// build with -DCROSSNEXT_SHELF_VOICE_NOTES=1 to bring the row back.
-#ifndef CROSSNEXT_SHELF_VOICE_NOTES
-#define CROSSNEXT_SHELF_VOICE_NOTES 0
-#endif
 
 constexpr shelf::Item kApps[] = {
-    {"READING QUEST", &navicons::BookOpen32, &moduleNotInstalled},
-    {"PET", &navicons::Paw32, &moduleNotInstalled},
-    {"HABITS", &navicons::Check32, &moduleNotInstalled},
-    {"TO DO LIST", &navicons::List32, &NotesActivity::createTodo},
-    {"NOTES", &navicons::Note32, &NotesActivity::create},
-#if CROSSNEXT_SHELF_VOICE_NOTES  // hidden while recording/transcription are fixed
-    {"VOICE NOTES", &extra_mic_32, &moduleNotInstalled},
-#endif
-    {"POMODORO", &navicons::Timer32, &moduleNotInstalled},
-    {"WALLPAPERS", &navicons::Image32, &WallpapersActivity::create},
-    {"INSTAPAPER", &icon_instapaper_32, &moduleNotInstalled},
-    {"CALCULATOR", &navicons::Calculator32, &moduleNotInstalled},
-    {"QUOTES", &navicons::Books32, &QuotesActivity::create},
     {"FLASHCARDS", &navicons::Cards32, &FlashcardsActivity::create},
-    {"WORDS", &navicons::Books32, &WordsActivity::create},
-    {"CALENDAR", &navicons::Calendar32, &ToolsActivity::calendar},
+    {"GRADE 6 TUTOR", &navicons::BookOpen32, &hellosticky::Grade6TutorActivity::create},
+    {"VOICE STUDIO", &extra_mic_32, &hellosticky::createVoiceStudio},
+    {"PET", &navicons::Paw32, &PetActivity::create},
     {"CLOCK", &navicons::Clock32, &ToolsActivity::clock},
-    {"COUNTER", &navicons::Counter32, &ToolsActivity::counter},
-    // Upstream 2.0. Appended so saved fork rows keep their positions. Focus
-    // reuses the Pomodoro sources, which ship as a native module here, so it
-    // is a module row too (hidden until a Focus module is on the card).
-    {"FOCUS", &navicons::Focus32, &moduleNotInstalled},
-    // FORK CHANGE: App Store reader modules, registered for the same reason as
-    // the extra games above.
-    {"XKCD", &icon_xkcd_32, &moduleNotInstalled},
-    {"HACKER NEWS", &icon_hackernews_32, &moduleNotInstalled},
-    {"WIKIPEDIA", &icon_wikipedia_32, &moduleNotInstalled},
-    {"POCKET BGG", &navicons::Books32, &moduleNotInstalled},
-    {"TOYBOX TOOLS", &navicons::Apps32, &moduleNotInstalled},
-    {"HANDWRITING PAD", &navicons::Note32, &moduleNotInstalled},
-    {"PREGNANCY JOURNAL", &navicons::BookOpen32, &moduleNotInstalled},
-    {"INKSALAH PRAYER", &navicons::Clock32, &moduleNotInstalled},
-    {"BOOK OF ANSWERS", &navicons::BookOpen32, &moduleNotInstalled},
-    {"RX NUDGE", &navicons::Timer32, &moduleNotInstalled},
-    {"GEOMETRY TUTOR", &navicons::Calculator32, &moduleNotInstalled},
-    {"SD DEBUGGER", &navicons::List32, &moduleNotInstalled},
-    {"EDC TOOLS", &navicons::Gear32, &moduleNotInstalled},
-    {"STICKY LAB", &navicons::Gear32, &moduleNotInstalled},
-    {"STICKY TIEMPO", &navicons::Clock32, &moduleNotInstalled},
-    {"BUS ETA", &navicons::Clock32, &moduleNotInstalled},
-    {"MICRONOTES", &navicons::Note32, &moduleNotInstalled},
-    {"STREAM DECK", &navicons::Apps32, &moduleNotInstalled},
 };
 
-// The two rows Home grows, in reading order. Titles are Title Case because
-// these sit in upstream's Home list and have to look like it; the folder screen
-// shouts its own header, which is our side of the line. A third folder is one row here and
-// nothing else: the Home hook counts this table rather than knowing its length.
 constexpr shelf::Folder kFolders[] = {
-    {"Games", UIIcon::Games, &navicons::Gear32, kGames, static_cast<int>(sizeof(kGames) / sizeof(shelf::Item))},
-    {"Apps", UIIcon::Apps, &navicons::Gear32, kApps, static_cast<int>(sizeof(kApps) / sizeof(shelf::Item))},
+    {"Games Shelf", UIIcon::Games, &navicons::Gear32, kGames, static_cast<int>(std::size(kGames))},
+    {"Utilities", UIIcon::Apps, &navicons::Gear32, kApps, static_cast<int>(std::size(kApps))},
 };
 
 constexpr int kFolderCount = static_cast<int>(sizeof(kFolders) / sizeof(kFolders[0]));
@@ -458,14 +375,12 @@ namespace shelf {
 
 const char* label(const char* stableTitle) {
   if (!stableTitle) return "";
-  if (std::strcmp(stableTitle, "CHESS") == 0) return tr(STR_UI_CHESS_902609);
   if (std::strcmp(stableTitle, "BATTLESHIP") == 0) return tr(STR_UI_BATTLESHIP_4046EE);
   if (std::strcmp(stableTitle, "SOLITAIRE") == 0) return tr(STR_UI_SOLITAIRE_8C3ACB);
   if (std::strcmp(stableTitle, "HEARTS") == 0) return tr(STR_UI_HEARTS_29FBCB);
   if (std::strcmp(stableTitle, "D&DIAGRAMS") == 0) return tr(STR_UI_D_DIAGRAMS_8F0A7E);
   if (std::strcmp(stableTitle, "CHECKERS") == 0) return tr(STR_UI_CHECKERS_3296AA);
   if (std::strcmp(stableTitle, "CONNECT FOUR") == 0) return tr(STR_UI_CONNECT_FOUR_A81733);
-  if (std::strcmp(stableTitle, "MINESWEEPER") == 0) return tr(STR_UI_MINESWEEPER_A2F226);
   if (std::strcmp(stableTitle, "TOY BATTLE") == 0) return tr(STR_UI_TOY_BATTLE_7C7DF7);
   if (std::strcmp(stableTitle, "FOREHEAD") == 0) return tr(STR_UI_FOREHEAD_82AFB5);
   if (std::strcmp(stableTitle, "THE INTERCEPT") == 0) return tr(STR_INTERCEPT_NAME);
@@ -556,128 +471,31 @@ const char* label(const char* stableTitle) {
 }
 
 namespace {
-std::vector<shelf::Item> s_games;
-std::vector<shelf::Item> s_apps;
-// A deque, not a vector: shelf::Item keeps a pointer into each title, and a
-// vector reallocates as it grows. Titles under 16 characters live inside the
-// std::string object itself (small-string optimisation), so a reallocation moved
-// them and left every earlier row's title pointing at freed memory -- a row
-// with a garbage or blank name that could not be opened (its title no longer
-// matched s_dynamicPaths). A deque never moves its elements on push_back.
-std::deque<std::string> s_dynamicTitles;
-std::map<std::string, std::string> s_dynamicPaths;
-shelf::Folder s_folders[kFolderCount];
-bool s_foldersInitialized = false;
-
-std::unique_ptr<Activity> launchDynamicApp(GfxRenderer& renderer, MappedInputManager& mappedInput) {
-  auto it = s_dynamicPaths.find(state.openTitle);
-  if (it == s_dynamicPaths.end()) return nullptr;
-  // A native module (an app's original source) first; anything else is a
-  // plugin on the small host API.
-  std::unique_ptr<Activity> activity;
-  switch (native_module::create(it->second, renderer, mappedInput, activity)) {
-    case native_module::Result::Ok:
-      return activity;
-    case native_module::Result::NotNative:
-      return DynamicAppActivity::create(it->second, renderer, mappedInput);
-    case native_module::Result::AbiMismatch:
-      // Built for another firmware (the device was updated since): the store
-      // lists it as needing an update.
-      LOG_ERR("SHELF", "%s was built for another firmware; opening the App Store", it->second.c_str());
-      return AppStoreActivity::createUpdater(renderer, mappedInput, true);
-    default:
-      LOG_ERR("SHELF", "Could not load module %s", it->second.c_str());
-      return nullptr;
-  }
-}
-
-void scanDirectoryForApps(const char* dirPath, std::vector<shelf::Item>& list, const freeink::Icon* icon) {
-  if (!Storage.exists(dirPath)) return;
-  std::vector<String> files = Storage.listFiles(dirPath, 50);
-  for (const auto& file : files) {
-    if (file.endsWith(".elf") || file.endsWith(".so")) {
-      if (file.endsWith(".stripped.elf")) continue;
-
-      String name = file;
-      int dot = name.lastIndexOf('.');
-      if (dot > 0) name = name.substring(0, dot);
-      name.toUpperCase();
-
-      std::string title = name.c_str();
-      std::string fullPath = std::string(dirPath) + "/" + file.c_str();
-
-      bool exists = false;
-      for (auto& item : list) {
-        // "CONNECT FOUR" ships as connectfour.elf: compare without spaces.
-        std::string bare = item.title;
-        bare.erase(std::remove(bare.begin(), bare.end(), ' '), bare.end());
-        if (title == item.title || title == bare) {
-          exists = true;
-          s_dynamicPaths[item.title] = fullPath;
-          item.create = &launchDynamicApp;
-          break;
-        }
-      }
-      if (exists) continue;
-
-      s_dynamicTitles.push_back(title);
-      const char* stableTitle = s_dynamicTitles.back().c_str();
-      s_dynamicPaths[stableTitle] = fullPath;
-
-      list.push_back(shelf::Item{stableTitle, icon, &launchDynamicApp});
-    }
-  }
-}
-
-void ensureFoldersPopulated() {
-  if (s_foldersInitialized) return;
-  s_games.assign(kGames, kGames + sizeof(kGames) / sizeof(kGames[0]));
-  s_apps.assign(kApps, kApps + sizeof(kApps) / sizeof(kApps[0]));
-
-#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
-  if (Storage.ready()) {
-    scanDirectoryForApps("/games", s_games, &icon_chess_32);
-    scanDirectoryForApps("/sdcard/games", s_games, &icon_chess_32);
-    scanDirectoryForApps("/apps", s_apps, &icon_calculator_32);
-    scanDirectoryForApps("/sdcard/apps", s_apps, &icon_calculator_32);
-  }
-#endif
-
-  // Module rows whose file is not on the card are not installed: hide them.
-  for (auto* list : {&s_games, &s_apps}) {
-    list->erase(std::remove_if(list->begin(), list->end(),
-                               [](const shelf::Item& item) { return item.create == &moduleNotInstalled; }),
-                list->end());
-  }
-
-  s_folders[0] = {kFolders[0].title, kFolders[0].icon, kFolders[0].mark, s_games.data(), static_cast<int>(s_games.size())};
-  s_folders[1] = {kFolders[1].title, kFolders[1].icon, kFolders[1].mark, s_apps.data(), static_cast<int>(s_apps.size())};
-  s_foldersInitialized = true;
-}
 }  // namespace
 
-const Folder* folders() {
-  ensureFoldersPopulated();
-  return s_folders;
-}
+const Folder* folders() { return kFolders; }
 
 int folderCount() { return kFolderCount; }
 
-void refreshApps() {
-  // The live lists change, so the saved order is re-read against them.
-  orderLoaded = false;
-  for (auto& order : itemOrder) order.count = 0;
-  s_foldersInitialized = false;
-  s_games.clear();
-  s_apps.clear();
-  s_dynamicTitles.clear();
-  s_dynamicPaths.clear();
-  ensureFoldersPopulated();
+bool openUtility(const char* title, GfxRenderer& renderer, MappedInputManager& mappedInput) {
+  for (int i = 0; i < kFolders[1].count; ++i) {
+    if (std::strcmp(kApps[i].title, title) == 0) {
+      return openItem(1, i, renderer, mappedInput, LaunchOrigin::Home);
+    }
+  }
+  return false;
 }
 
 void openFolder(const int index, GfxRenderer& renderer, MappedInputManager& mappedInput) {
   if (index < 0 || index >= kFolderCount) {
     LOG_ERR("SHELF", "Bad folder index: %d", index);
+    return;
+  }
+  if (index == 0 && !hellosticky::StudyGate::instance().gamesAvailable()) {
+    if (auto lock = makeUniqueNoThrow<hellosticky::QuestStatusActivity>(
+            renderer, mappedInput, true, std::strcmp(activityManager.currentActivityName(), "ShelfFolder") == 0)) {
+      activityManager.pushActivity(std::move(lock));
+    }
     return;
   }
   auto next = ShelfFolderActivity::create(renderer, mappedInput, index);
@@ -710,6 +528,7 @@ bool openItem(const int folder, const int item, GfxRenderer& renderer, MappedInp
     LOG_ERR("SHELF", "Bad folder index: %d", folder);
     return false;
   }
+  if (folder == 0 && !hellosticky::StudyGate::instance().gamesAvailable()) return false;
   const Folder& parent = folders()[folder];
   if (item < 0 || item >= parent.count) {
     LOG_ERR("SHELF", "Bad item index %d in %s", item, parent.title);
@@ -724,6 +543,13 @@ bool openItem(const int folder, const int item, GfxRenderer& renderer, MappedInp
   if (activity)
     activity->setInterfaceFontSection(folder == 0 ? menufont::Section::Games : menufont::Section::Apps,
                                       menufont::itemFor(parent.items[item].title));
+  if (activity && BoardConfig::isSticky() && folder == 0 && origin == LaunchOrigin::Folder &&
+      std::strcmp(activityManager.currentActivityName(), "ShelfFolder") == 0) {
+    activity->setRemoteControlEnabled();
+    activityManager.pushActivity(std::move(activity));
+    openActivityName = activityManager.currentActivityName();
+    return true;
+  }
   if (!replaceWith(std::move(activity), parent.items[item].title)) {
     openFolderIndex = -1;
     setOpenTitle(nullptr);
@@ -850,28 +676,14 @@ bool resumeFromWake(GfxRenderer& renderer, MappedInputManager& mappedInput) {
   return openItem(folder, item, renderer, mappedInput, state.origin);
 }
 
-void openPlayer(GfxRenderer& renderer, MappedInputManager& mappedInput) {
-  // Only the folder footer offers it, and only a folder that shows the name, so
-  // lastFolder is the folder we are standing in. Recorded before the launch for
-  // the same reason openItem does it: replaceActivity destroys the caller.
-  ensureLoaded();
-  openFolderIndex = state.lastFolder;
-  homeReturn = true;
-  setOpenTitle(nullptr);
-  if (!replaceWith(PlayerActivity::create(renderer, mappedInput), "Player")) {
-    openFolderIndex = -1;
-  }
-}
-
-void openAppStore(const int fromFolder, GfxRenderer& renderer, MappedInputManager& mappedInput) {
-  openFolderIndex = fromFolder >= 0 && fromFolder < kFolderCount ? fromFolder : -1;
-  homeReturn = true;
-  setOpenTitle(nullptr);
-  if (!replaceWith(AppStoreActivity::create(renderer, mappedInput), "APP STORE")) openFolderIndex = -1;
-}
-
 void leave(GfxRenderer& renderer, MappedInputManager& mappedInput) {
   if (openFolderIndex >= 0) {
+    if (BoardConfig::isSticky() && activityManager.previousActivityIs("ShelfFolder")) {
+      openFolderIndex = -1;
+      setOpenTitle(nullptr, LaunchOrigin::Folder, true);
+      activityManager.popActivity();
+      return;
+    }
     openFolder(openFolderIndex, renderer, mappedInput);
     return;
   }

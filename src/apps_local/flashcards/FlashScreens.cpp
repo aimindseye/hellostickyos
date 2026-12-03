@@ -1,5 +1,7 @@
 #include "FlashScreens.h"
 
+#include "hellosticky/stationery_layout.h"
+
 #include <I18n.h>
 
 #include <algorithm>
@@ -30,15 +32,22 @@ void caps(toybox::Screen& s, fui::Rect r, const char* t, int font = 0, int lines
 void prose(toybox::Screen& s, fui::Rect r, const char* t, int lines = 1) { fittext::draw(s.target(), r, t, 4, lines); }
 void section(toybox::Screen& s, fui::Rect r, const char* t, const char* count = nullptr) {
   const int font = r.height <= 28 ? 0 : 1;
-  pixelui::text(s.target(), r, t, font);
   fui::TextStyle style;
+  style.font = 0;
+  const int countWidth = count ? s.target().measureText(0, count, style).width + 12 : 0;
+  const int titleWidth = std::max(0, int(r.width) - countWidth);
+  char title[128];
+  pixelui::copyNatural(title, sizeof(title), t);
   style.font = font;
-  const int measured = std::min(int(r.width) - 30, int(s.target().measureText(font, t, style).width) + 18);
-  const int right = r.right() - (count ? 34 : 0);
-  if (right > r.x + measured)
-    s.target().line({int16_t(r.x + measured), int16_t(r.bottom() - 5)}, {int16_t(right), int16_t(r.bottom() - 5)}, 2,
+  style.bold = true;
+  const auto titleBox = makeRect(r.x, r.y, titleWidth, r.height);
+  s.target().text(toybox::inkCentred(s.target(), titleBox, style), title, style);
+  const int ruleStart = r.x + s.target().measureText(font, title, style).width + 18;
+  const int ruleEnd = r.x + titleWidth;
+  if (ruleStart < ruleEnd)
+    s.target().line({int16_t(ruleStart), int16_t(r.bottom() - 5)}, {int16_t(ruleEnd), int16_t(r.bottom() - 5)}, 1,
                     dashboard::ink);
-  if (count) dashboard::text(s, makeRect(r.right() - 30, r.y, 30, r.height), count, 0, fui::TextAlign::Right);
+  if (count) dashboard::text(s, makeRect(ruleEnd, r.y, countWidth, r.height), count, 0, fui::TextAlign::Right);
 }
 void mark(toybox::Screen& s, fui::Rect r, const freeink::Icon& value, bool inverse = false) {
   if (&value != &extra_dashboard_cards_32) {
@@ -177,12 +186,110 @@ void importing(toybox::Screen& s, const ImportModel& m) {
   fittext::draw(s.target(), makeRect(b.x, y + 192, b.width, 56), tr(STR_FLASH_IMPORT_KEEP_SD), 4, 2,
                 fui::TextAlign::Center);
 }
-int libraryCapacity(const fui::DeviceContext& device) {
+fui::Rect stickyBody(const fui::DeviceContext& device) {
+  namespace paper = hellosticky::stationery;
+  return makeRect(paper::contentInset, paper::headerBottom + 18, device.width - 2 * paper::contentInset,
+                  device.height - paper::headerBottom - 56);
+}
+
+void stickyHeader(toybox::Screen& s, bool hasBack) {
+  namespace paper = hellosticky::stationery;
+  const auto body = stickyBody(s.device());
+  s.setContentMarginAbsolute({body.y, int16_t(s.device().width - body.right()),
+                              int16_t(s.device().height - body.bottom()), body.x});
+  if (hasBack) {
+    const auto area = makeRect(paper::contentInset, paper::headerButtonTop, paper::backButtonWidth,
+                               paper::headerButtonHeight);
+    s.frame().hit(area, Back, 0, fui::InputTouch);
+  }
+}
+
+int libraryCapacity(const fui::DeviceContext& device, bool stationery) {
+  if (stationery) return std::clamp((stickyBody(device).height - 159) / 66, 1, kMaxLibraryRows);
   const auto b = pixelui::geometry(device).body;
   const bool wide = b.width > b.height;
   const int available = b.height - (wide ? 60 + 32 + 10 : 90 + 52 + 160);
   return std::clamp((available + (wide ? 4 : 6)) / (wide ? 54 : 66), 1, kMaxLibraryRows);
 }
+void stickyLibrary(toybox::Screen& s, const LibraryModel& m, bool today, bool inFolder) {
+  stickyHeader(s, inFolder);
+  const auto b = s.body();
+  for (int n = 0; n < 2; ++n) {
+    const int half = (b.width - 8) / 2;
+    const auto r = makeRect(b.x + n * (half + 8), b.y, half, 48);
+    const bool active = today == (n == 0);
+    dashboard::button(s, r, n == 0 ? "Today" : "Decks", Tab, n, active);
+  }
+  char line[160];
+  if (today) {
+    std::snprintf(line, sizeof(line), "%d cards ready to review", m.today);
+  } else {
+    std::snprintf(line, sizeof(line), "%s", "Choose a deck");
+  }
+  section(s, makeRect(b.x, b.y + 64, b.width, 28), line);
+  if (m.error || !m.count) {
+    if (m.error) std::snprintf(line, sizeof(line), "%s", tr(STR_READING_STORAGE_ERROR));
+    else if (today) std::snprintf(line, sizeof(line), "%s",
+                                  "You're all caught up. Open Decks to choose a deck.");
+    else std::snprintf(line, sizeof(line), "No decks yet. Copy decks to %s.", m.folder);
+    prose(s, makeRect(b.x + 8, b.y + 102, b.width - 16, 130), line, 4);
+  }
+  for (int n = 0; n < std::min(m.count, libraryCapacity(s.device(), true)); ++n) {
+    const auto& d = m.rows[n];
+    const auto r = makeRect(b.x, b.y + 100 + n * 66, b.width, 60);
+    const bool selected = s.frame().buttonSelected(OpenDeck, n);
+    if (selected) lightui::surface(s.target(), r, dashboard::ink);
+    dashboard::frame(s, r, 1);
+    if (d.ready)
+      std::snprintf(line, sizeof(line), "%d ready", d.due + d.fresh);
+    else
+      std::snprintf(line, sizeof(line), "%s", d.folder ? "Folder" : "Open deck");
+    fui::TextStyle title;
+    title.font = pixelui::kBody;
+    title.bold = true;
+    title.color = selected ? fui::Color::White : fui::Color::Black;
+    title.maxLines = 1;
+    fittext::draw(s.target(), makeRect(r.x + 12, r.y + 1, r.width - 47, 31), d.name, title, 1);
+    fittext::draw(s.target(), makeRect(r.x + 12, r.y + 30, r.width - 47, 27), line, 4, 1,
+                  fui::TextAlign::Left, title.color);
+    dashboard::chevron(s.target(), makeRect(r.right() - 34, r.y, 26, r.height), selected);
+    s.frame().hit(r, OpenDeck, n, fui::InputTouch);
+  }
+  if (m.pages > 1) paging(s, makeRect(b.x, b.bottom() - 48, b.width, 44), m.page, m.pages);
+}
+
+void stickyDeck(toybox::Screen& s, const studyui::DeckModel& m) {
+  stickyHeader(s, true);
+  const auto b = s.body();
+  fittext::draw(s.target(), makeRect(b.x, b.y, b.width, 78), m.name, 1, 2, fui::TextAlign::Left);
+  char info[80];
+  std::snprintf(info, sizeof(info), "%d to review  ·  %d new", m.due, m.fresh);
+  prose(s, makeRect(b.x, b.y + 83, b.width, 34), info);
+  if (m.writeFailed || m.clockUnset)
+    prose(s, makeRect(b.x, b.y + 130, b.width, 82),
+          m.writeFailed ? tr(STR_UI_SOME_REVIEWS_DID_NOT_SAVE_BB1305) : tr(STR_FLASH_NO_CLOCK), 3);
+  if (m.due + m.fresh > 0 || !m.sessionOver) {
+    const auto action = makeRect(b.x, b.bottom() - 68, b.width, 62);
+    dashboard::button(s, action, "Start review", studyui::ActionStudy, 1);
+  } else {
+    prose(s, makeRect(b.x, b.y + 224, b.width, 62), "You're all caught up for this deck.", 2);
+  }
+}
+
+void stickyComplete(toybox::Screen& s, const SessionModel& m, bool canUndo) {
+  stickyHeader(s, true);
+  const auto b = s.body();
+  fittext::draw(s.target(), makeRect(b.x, b.y + 12, b.width, 96), m.error ? "Check your SD card" : "Nice work!",
+                2, 2, fui::TextAlign::Center);
+  char info[60];
+  std::snprintf(info, sizeof(info), "%u cards reviewed", unsigned(m.session.cards));
+  fittext::draw(s.target(), makeRect(b.x, b.y + 116, b.width, 54), info, 1, 2, fui::TextAlign::Center);
+  if (m.error) prose(s, makeRect(b.x, b.y + 186, b.width, 84), tr(STR_UI_SOME_REVIEWS_DID_NOT_SAVE_BB1305), 3);
+  if (canUndo)
+    dashboard::button(s, makeRect(b.x, b.bottom() - 130, b.width, 54), "Undo last rating", Undo);
+  dashboard::button(s, makeRect(b.x, b.bottom() - 64, b.width, 58), "Done", Done);
+}
+
 void library(toybox::Screen& s, const LibraryModel& m) {
   const auto b = begin(s, tr(STR_FLASHCARDS_APP));
   const bool wide = b.width > b.height;
@@ -195,9 +302,10 @@ void library(toybox::Screen& s, const LibraryModel& m) {
   std::snprintf(text, sizeof(text), "%d", m.totalDecks);
   const int listTop = b.y + (wide ? 60 : 90);
   section(s, makeRect(b.x, listTop - (wide ? 24 : 32), w, wide ? 20 : 24), tr(STR_FLASH_MY_DECKS), text);
-  if (m.error || !m.count)
-    prose(s, makeRect(b.x + 8, listTop + 8, w - 16, 130),
-          m.error ? tr(STR_READING_STORAGE_ERROR) : tr(STR_FLASH_EMPTY_LIBRARY), 4);
+  if (m.error || !m.count) {
+    std::snprintf(text, sizeof(text), "No decks yet. Copy your files to %s.", m.folder);
+    prose(s, makeRect(b.x + 8, listTop + 8, w - 16, 130), m.error ? tr(STR_READING_STORAGE_ERROR) : text, 4);
+  }
   const int capacity = libraryCapacity(s.device());
   for (int n = 0; n < m.count && n < capacity; ++n) {
     const auto& d = m.rows[n];
@@ -458,8 +566,9 @@ void help(toybox::Screen& s, int page) {
   if (!page) {
     static constexpr StrId titles[] = {StrId::STR_FLASH_COPY_FILES, StrId::STR_FLASH_CHOOSE_DECK,
                                        StrId::STR_FLASH_START_REVIEW};
-    static constexpr StrId copy[] = {StrId::STR_FLASH_COPY_HELP, StrId::STR_FLASH_CHOOSE_HELP,
-                                     StrId::STR_FLASH_START_HELP};
+    char copyHelp[120];
+    std::snprintf(copyHelp, sizeof(copyHelp), "Save your TSV, CSV or Anki decks in /sd/decks.");
+    const char* copy[] = {copyHelp, tr(STR_FLASH_CHOOSE_HELP), tr(STR_FLASH_START_HELP)};
     for (int n = 0; n < 3; ++n) {
       const int h = wide ? 96 : 104;
       auto r = makeRect(x, y + n * (h + 10), lessonW, h);
@@ -470,7 +579,7 @@ void help(toybox::Screen& s, int page) {
       s.target().stroke(nr, dashboard::ink, 3, 28);
       dashboard::text(s, nr, number, 2);
       caps(s, makeRect(r.x + 80, r.y + 8, r.width - 94, wide ? 34 : 40), I18N.get(titles[n]), 1);
-      prose(s, makeRect(r.x + 80, r.y + (wide ? 42 : 48), r.width - 94, r.height - (wide ? 46 : 52)), I18N.get(copy[n]),
+      prose(s, makeRect(r.x + 80, r.y + (wide ? 42 : 48), r.width - 94, r.height - (wide ? 46 : 52)), copy[n],
             3);
     }
   } else {

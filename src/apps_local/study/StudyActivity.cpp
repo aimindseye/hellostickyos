@@ -1,5 +1,7 @@
 #include "StudyActivity.h"
 
+#include <BoardConfig.h>
+
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -12,6 +14,8 @@
 #include <cstring>
 #include <ctime>
 
+#include "hellosticky/study_gate.h"
+#include "hellosticky/stationery_shell.h"
 #include "../../DevMode.h"
 #include "../../SilentRestart.h"
 #include "../../activities/network/WifiSelectionActivity.h"
@@ -340,6 +344,13 @@ void StudyActivity::switchDeck() {
     view_ = View::NoDeck;
   }
   requestUpdate();
+}
+
+bool StudyActivity::drawsOwnStationeryFrame() const { return installedOnly_ && BoardConfig::isSticky(); }
+
+void StudyActivity::prepareForSleep() {
+  if (deckDir_[0]) saveResumeState();
+  if (cardSource_) flushWrites();
 }
 
 void StudyActivity::onExit() {
@@ -787,8 +798,11 @@ bool StudyActivity::persist(const int index, const study::CardState& card, const
                             const study::Outcome& outcome, uint32_t& revlogOffset, bool& written) {
   revlogOffset = 0;
   written = false;
-  bool ok = deck_.storeCard(*cardSource_, index, outcome.card);
-  if (!ok) LOG_ERR("STUDY", "Failed to store card %d", index);
+  bool ok = true;
+  if (!installedOnly_) {
+    ok = deck_.storeCard(*cardSource_, index, outcome.card);
+    if (!ok) LOG_ERR("STUDY", "Failed to store card %d", index);
+  }
 
   // revlog.dat is append-only and never rewritten: it is what deck_to_anki.py
   // replays back into the collection, and what FSRS optimisation would retrain
@@ -813,6 +827,10 @@ bool StudyActivity::persist(const int index, const study::CardState& card, const
       // review. Refusing the record loses one answer; writing it corrupts
       // the user's own scheduling history.
       LOG_ERR("STUDY", "clock is not set; not logging this review");
+      return false;
+    }
+    if (installedOnly_ && !deck_.storeCard(*cardSource_, index, outcome.card)) {
+      LOG_ERR("STUDY", "Failed to store card %d", index);
       return false;
     }
     const int64_t nowMs = nowS * 1000;
@@ -844,6 +862,8 @@ bool StudyActivity::persist(const int index, const study::CardState& card, const
     }
     if (!revlogFile_.seekSet(at) || revlogFile_.write(record, sizeof(record)) != sizeof(record)) {
       LOG_ERR("STUDY", "Failed to append to revlog.dat");
+      if (installedOnly_ && !deck_.storeCard(*cardSource_, index, card))
+        LOG_ERR("STUDY", "Failed to restore card after review log error");
       ok = false;
     } else {
       revlogOffset = at;
@@ -872,7 +892,17 @@ void StudyActivity::grade(const study::Rating rating) {
   undo_.reviewed = reviewedThisSession_;
   undo_.again = againThisSession_;
 
-  if (!persist(currentIndex_, card_, rating, outcome, undo_.revlogOffset, undo_.revlogWritten)) writeFailed_ = true;
+  if (!persist(currentIndex_, card_, rating, outcome, undo_.revlogOffset, undo_.revlogWritten)) {
+    writeFailed_ = true;
+    if (installedOnly_) {
+      undo_ = Undo{};
+      flushWrites();
+      requestUpdate();
+      return;
+    }
+  } else if (installedOnly_) {
+    undo_.questDay = hellosticky::StudyGate::instance().addFlashcardReviewed();
+  }
   if (installedOnly_ && card_.isNew()) sessionFresh_ = std::max(0, sessionFresh_ - 1);
   ++reviewedThisSession_;
   if (rating == study::Rating::Again) ++againThisSession_;
@@ -893,14 +923,14 @@ void StudyActivity::grade(const study::Rating rating) {
   // Only offer to take it back while the card view is up. Once the session is
   // over the deck screen is showing, and giving that screen a control it does
   // not otherwise need is a bigger change than the one card it would rescue.
-  undo_.valid = more;
+  undo_.valid = more || (drawsOwnStationeryFrame() && took_ == Took::Nothing);
   if (!more) {
     // Recount before showing the deck screen: dueTotal_/newTotal_ are from
     // session start, and "45 TO GO" over a finished session reads as a broken
     // counter. With zero waiting and reviewedThisSession_ intact, the screen's
     // DONE state -- which was unreachable while this recount was missing --
     // finally renders.
-    buildQueue();
+    if (!drawsOwnStationeryFrame() || !undo_.valid) buildQueue();
     refreshStats();
     if (installedOnly_) {
       summarizeSession();
@@ -913,6 +943,7 @@ void StudyActivity::grade(const study::Rating rating) {
 
 void StudyActivity::undo() {
   if (!undo_.valid) return;
+  bool persisted = false;
   if (installedOnly_ && undo_.before.isNew()) ++sessionFresh_;
 
   // Put the card that is on screen back where takeNext() found it, before the
@@ -945,6 +976,8 @@ void StudyActivity::undo() {
   if (!deck_.storeCard(*cardSource_, undo_.index, undo_.before)) {
     LOG_ERR("STUDY", "Failed to restore card %d", undo_.index);
     writeFailed_ = true;
+  } else {
+    persisted = true;
   }
 
   // The review itself is struck out rather than removed: revlog.dat is
@@ -956,8 +989,10 @@ void StudyActivity::undo() {
     if (!revlogFile_.seekSet(at) || revlogFile_.write(&flags, 1) != 1) {
       LOG_ERR("STUDY", "Failed to void the review at %u", static_cast<unsigned>(at));
       writeFailed_ = true;
+      persisted = false;
     }
   }
+  if (persisted && undo_.questDay) hellosticky::StudyGate::instance().undoFlashcardReviewed(*undo_.questDay);
 
   reviewedThisSession_ = undo_.reviewed;
   againThisSession_ = undo_.again;
@@ -974,6 +1009,7 @@ void StudyActivity::undo() {
     // and making them reveal the card again would be a step they did not ask
     // for.
     face_ = Face::Answer;
+    view_ = View::Card;
   } else {
     // The card came back off the deck a moment ago, so this means the card has
     // gone away underneath us. Fall back to the deck screen rather than leave a
@@ -992,7 +1028,16 @@ void StudyActivity::undo() {
 }
 
 void StudyActivity::loop() {
-  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+  const bool sticky = drawsOwnStationeryFrame();
+  int chromeX = 0, chromeY = 0;
+  const bool chromeTap = sticky && interactionsReady_ && surfaceRevealed() &&
+                         mappedInput.wasScreenTapped(chromeX, chromeY);
+  if (chromeTap && hellosticky::stationery::homeBox(renderer.getScreenWidth()).contains(chromeX, chromeY)) {
+    activityManager.goHome();
+    return;
+  }
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
+      (chromeTap && hellosticky::stationery::backBox().contains(chromeX, chromeY))) {
     if (view_ == View::SyncFlow) {
       view_ = deckCount_ > 0 ? View::Deck : View::NoDeck;
       requestUpdate();
@@ -1020,6 +1065,10 @@ void StudyActivity::loop() {
       return;
     }
     if (view_ == View::Complete) {
+      if (sticky) {
+        buildQueue();
+        undo_ = Undo{};
+      }
       view_ = View::Deck;
       requestUpdate();
       return;
@@ -1146,7 +1195,7 @@ void StudyActivity::loop() {
     input.touchX = tapX;
     input.touchY = tapY;
     const auto event = sidebuttons::route(interactions_, input, mappedInput, *this, view_ != View::Card);
-    if (event.action == flashui::Settings) {
+    if (!sticky && event.action == flashui::Settings) {
       openTextSettings();
       return;
     }
@@ -1161,7 +1210,7 @@ void StudyActivity::loop() {
     }
     if (!sidebuttons::hasActivation(tapX, tapY)) return;
     const auto layout = studyui::cardLayout(toybox::makeTarget(renderer).deviceContext(), face_ == Face::Answer,
-                                            undo_.valid, cardHasImage());
+                                            undo_.valid, cardHasImage(), sticky);
     const auto contains = [tapX, tapY](const fui::Rect& r) {
       return tapX >= r.x && tapX < r.right() && tapY >= r.y && tapY < r.bottom();
     };
@@ -1600,7 +1649,7 @@ void StudyActivity::imageInput() {
         const int beforeX = imageView_.panX, beforeY = imageView_.panY;
         imageView_.panX += dx;
         imageView_.panY += dy;
-        const auto area = studyui::imageViewport(toybox::makeTarget(renderer).deviceContext(), imageView_.zoom);
+        const auto area = studyui::imageViewport(toybox::makeTarget(renderer).deviceContext(), imageView_.zoom, drawsOwnStationeryFrame());
         study::placeImage(activeImage(), area.x, area.y, area.width, area.height, imageView_);
         if (imageView_.panX != beforeX || imageView_.panY != beforeY) requestUpdate();
       }
@@ -1616,7 +1665,7 @@ void StudyActivity::imageInput() {
     case studyui::ImageStep: {
       if (event.value < 0 || event.value > 3) return;
       const auto direction = study::imageStepDirection(event.value, imageView_.turns);
-      const auto area = studyui::imageViewport(toybox::makeTarget(renderer).deviceContext(), imageView_.zoom);
+      const auto area = studyui::imageViewport(toybox::makeTarget(renderer).deviceContext(), imageView_.zoom, drawsOwnStationeryFrame());
       if (study::panImageThird(activeImage(), area.width, area.height, imageView_, direction.x, direction.y))
         requestUpdate();
       return;
@@ -1649,8 +1698,10 @@ void StudyActivity::renderImageView() {
   const fui::InputSnapshot none;
   toybox::Frame frame(target, target.deviceContext(), none, interactions_, nullptr, toybox::headerStatus(renderer));
   toybox::Screen screen(frame);
-  studyui::buildImage(screen, imageView_.zoom, imageView_.turns);
-  const auto area = studyui::imageViewport(screen.device(), imageView_.zoom);
+  const bool sticky = drawsOwnStationeryFrame();
+  if (sticky) hellosticky::stationery::header(renderer, "Card image", "‹ Card");
+  studyui::buildImage(screen, imageView_.zoom, imageView_.turns, sticky);
+  const auto area = studyui::imageViewport(screen.device(), imageView_.zoom, drawsOwnStationeryFrame());
   bool drawn = false;
   if (imageView_.zoom && zoomBand_ && zoomSource_) {
     drawn = study::drawImageView(renderer, zoomImages_, *zoomSource_, zoomImage_, area.x, area.y, area.width,
@@ -1958,6 +2009,11 @@ void StudyActivity::openTextSettings() {
 }
 
 void StudyActivity::routeAction(const fui::ActionEvent& event) {
+  if (drawsOwnStationeryFrame() && view_ == View::Complete) {
+    if (event.action == flashui::Undo) undo();
+    if (event.action == flashui::Done) finish();
+    return;
+  }
   if (installedOnly_) {
     if (event.action == flashui::Settings) {
       openTextSettings();
@@ -2134,9 +2190,18 @@ void StudyActivity::render(RenderLock&&) {
       result.deck = deck_.meta().name;
       result.session = sessionSummary_;
       result.error = writeFailed_;
-      flashui::completed(screen, result);
-    } else
+      if (drawsOwnStationeryFrame()) {
+        hellosticky::stationery::header(renderer, "Study", "‹ Deck");
+        flashui::stickyComplete(screen, result, undo_.valid);
+      } else {
+        flashui::completed(screen, result);
+      }
+    } else if (drawsOwnStationeryFrame()) {
+      hellosticky::stationery::header(renderer, "Study", "‹ Decks");
+      flashui::stickyDeck(screen, model);
+    } else {
       studyui::buildDeck(screen, model);
+    }
 
     interactionsReady_ = true;
     toybox::reportOverflow(interactions_, "Study deck", &renderer);
@@ -2167,7 +2232,7 @@ void StudyActivity::render(RenderLock&&) {
     cardUi_.completed = reviewedThisSession_;
     cardUi_.question = note_.field(note_.isCloze() ? study::Field::ClozeQuestion : study::Field::Headword);
     cardUi_.hasPhoto = cardHasImage();
-    auto contentLayout = studyui::cardLayout(target.deviceContext(), cardUi_.answer, cardUi_.canUndo, cardUi_.hasPhoto);
+    auto contentLayout = studyui::cardLayout(target.deviceContext(), cardUi_.answer, cardUi_.canUndo, cardUi_.hasPhoto, drawsOwnStationeryFrame());
     const bool plain = usesPlainText();
     const char* plainText = cardPlainText();
     const bool smart = SETTINGS.flashcardSmartSize;
@@ -2223,8 +2288,9 @@ void StudyActivity::render(RenderLock&&) {
     for (int n = 0; n < 4; ++n)
       flashui::interval(cardUi_.delays[n], sizeof(cardUi_.delays[n]), preview_[n].delayMinutes,
                         preview_[n].intervalDays);
-    studyui::buildCard(screen, cardUi_);
-    const auto layout = studyui::cardLayout(target.deviceContext(), cardUi_.answer, cardUi_.canUndo, cardUi_.hasPhoto);
+    if (drawsOwnStationeryFrame()) hellosticky::stationery::header(renderer, "Study", "‹ Deck");
+    studyui::buildCard(screen, cardUi_, drawsOwnStationeryFrame());
+    const auto layout = studyui::cardLayout(target.deviceContext(), cardUi_.answer, cardUi_.canUndo, cardUi_.hasPhoto, drawsOwnStationeryFrame());
     const bool imageOnly = cardHasImage() && !plainText[0];
     if (imageOnly) {
       drawImage(Rect{layout.content.x, layout.content.y, layout.content.width, layout.content.height});

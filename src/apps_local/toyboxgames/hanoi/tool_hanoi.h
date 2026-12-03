@@ -10,18 +10,18 @@
 // The moves and Undo live in hanoi_rules.h (host-tested).
 #pragma once
 #include "hanoi_rules.h"
-#include "kit_game.h"
-#include "lockscreen.h"
-#include "record.h"
+#include "../common/tools/kit_game.h"
+#include "../common/tools/lockscreen.h"
+#include "../common/record.h"
 
 namespace hnui {
 inline constexpr int W = 800, H = 480;
-inline constexpr int STAT_Y = 52;
+inline constexpr int STAT_Y = TOPBAR_H + 8;
 inline TRect statRect(int i) { return TRect{20 + i * 150, STAT_Y, 140, gk::STAT_H}; }
 inline constexpr TRect UNDO{500, STAT_Y, 136, gk::STAT_H};
 inline constexpr TRect RESTART{646, STAT_Y, 134, gk::STAT_H};
 inline constexpr int PEG_W = 260;                // each peg's third of the screen
-inline constexpr int LIFT_Y = 128;               // where a lifted disc hovers
+inline constexpr int LIFT_Y = STAT_Y + gk::STAT_H + 10;               // where a lifted disc hovers
 inline constexpr int BASE_Y = 396;               // the floor
 inline constexpr int DISC_H = 30;
 inline constexpr int POLE_TOP = BASE_Y - hn::MAX_DISCS * DISC_H - 20;  // 166
@@ -148,9 +148,10 @@ class HanoiTool : public KitGame {
     if (!done) {
       const bool can = _g.nh > 0;
       c.fillRect(UNDO.x, UNDO.y, UNDO.w, UNDO.h, false);
-      c.drawRect(UNDO.x, UNDO.y, UNDO.w, UNDO.h, can ? 2 : 1, true);
+      tdraw::roundRect(c, UNDO.x, UNDO.y, UNDO.w, UNDO.h, 12, can ? 2 : 1, true);
       c.textInBox(UNDO.x, UNDO.y, UNDO.w, UNDO.h, "Undo", TS_LARGE, true, can);
-      c.button(RESTART.x, RESTART.y, RESTART.w, RESTART.h, "Restart", false, TS_LARGE);
+      tdraw::roundRect(c, RESTART.x, RESTART.y, RESTART.w, RESTART.h, 12, 2, true);
+      c.textInBox(RESTART.x, RESTART.y, RESTART.w, RESTART.h, "Restart", TS_MED, true, true);
     }
 
     // The floor, the poles, the discs.

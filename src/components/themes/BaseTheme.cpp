@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <string>
 
+#include "hellosticky/stationery_tokens.h"
 #include "../../apps_local/home/CoverBitmapPainter.h"
 #include "I18n.h"
 #include "RecentBooksStore.h"
@@ -401,7 +402,7 @@ void BaseTheme::applyHeaderStatus(const GfxRenderer& renderer, freeink::ui::Head
 
 void BaseTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle,
                            const bool backButton) const {
-  chrome::headerHeight = rect.y + rect.height;
+  hellosticky::stationery::publishHeader(rect.y + rect.height);
   // Every activity header renders through the FreeInkUI header + battery
   // indicator components, styled by the active theme's tokens (padding,
   // centering, underline). Non-interactive frame: no hit rects registered.
@@ -434,7 +435,7 @@ void BaseTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* t
   // All header draws share the serialized render path.
   static char naturalTitle[192];
   if (title) {
-    pixelui::copyCaps(naturalTitle, sizeof(naturalTitle), title);
+    pixelui::copyNatural(naturalTitle, sizeof(naturalTitle), title);
     title = naturalTitle;
   }
   props.title = title;
@@ -484,7 +485,6 @@ void BaseTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* t
   }
   props.borderEdges = chrome::lightHeader ? 0 : fui::EdgeBottom;
   props.titleText = tokens.titleText;
-  if (chrome::lightHeader) props.titleText.bold = false;
   props.titleText.align = tokens.headerTitleAlign;
   // fork-local seam: a centred title shares its line with the right-hand label
   // (Wi-Fi's "2 networks found"), and centred it is truncated to make room
@@ -506,12 +506,14 @@ void BaseTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* t
     props.styles.normal.border = fui::Paint::solid(fui::Color::Black);
     props.styles.normal.borderWidth = tokens.headerUnderline;
   }
-  fui::header(ui.frame, band, props);
-  if (chrome::lightHeader && title != nullptr) {
-    ui.target.line({band.x, static_cast<int16_t>(band.bottom() - 1)},
-                   {static_cast<int16_t>(band.right()), static_cast<int16_t>(band.bottom() - 1)}, 1,
-                   fui::Paint::dither(fui::Color::DarkGray));
+  if (chrome::lightHeader) {
+    props.titleText.bold = true;
+    props.titleText.color = props.subtitleText.color = fui::Color::Black;
+    props.styles.normal.background = hellosticky::stationery::paper;
+    props.styles.normal.foreground = hellosticky::stationery::ink;
   }
+  fui::header(ui.frame, band, props);
+  if (title != nullptr) hellosticky::stationery::headerRule(ui.target, band, chrome::lightHeader);
 }
 
 void BaseTheme::drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label, const char* rightLabel) const {

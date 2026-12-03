@@ -12,6 +12,7 @@
 #include <cstring>
 #include <functional>
 
+#include "hellosticky/sd_paths.h"
 #include "../../apps_local/library/LibraryMenu.h"
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
@@ -19,7 +20,6 @@
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "RecentBooksStore.h"
-#include "activities/plugins/PluginCatalogActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "apps_local/files/FolderVisibility.h"
@@ -142,6 +142,8 @@ void FileBrowserActivity::loadFiles(HalFile* directory) {
       continue;
     }
 
+    if (mode == Mode::Books && !isDirectory &&
+        !FsHelpers::hasReflowableBookExtension(fileNameBuffer.get())) continue;
     if (isDirectory && foldervisibility::hidden(basepath.c_str(), fileNameBuffer.get(), SETTINGS.showHiddenFiles,
                                                 rowNameBuf, sizeof(rowNameBuf)))
       continue;
@@ -189,15 +191,12 @@ void FileBrowserActivity::provideRow(void* ctx, const uint16_t index, fui::ListI
   const std::string& entry = self->files[index];
   formatFileName(entry, self->rowNameBuf, sizeof(self->rowNameBuf));
   item.label = self->rowNameBuf;
-  item.labelBold = toybox::interfaceFontStyle() == menufont::Style::Pixel && !entry.empty() && entry.back() == '/';
+  item.labelBold = !entry.empty() && entry.back() == '/';
   formatFileExtension(entry, self->rowExtBuf, sizeof(self->rowExtBuf));
   if (self->rowExtBuf[0] != '\0') {
     item.value = self->rowExtBuf + 1;
   }
   item.icon = listIconFor(UITheme::getFileIcon(entry), 32);
-  if (chrome::lightHeader) {
-    item.labelBold = false;
-  }
   item.actionValue = static_cast<int16_t>(index);
 }
 
@@ -246,7 +245,7 @@ void FileBrowserActivity::onEnter() {
 
   auto root = Storage.open(basepath.c_str());
   if (!root) {
-    basepath = "/";
+    basepath = mode == Mode::Books ? hellosticky::sd::books() : "/";
     loadFiles();
   } else if (!root.isDirectory()) {
     const std::string oldPath = basepath;
@@ -619,12 +618,12 @@ bool FileBrowserActivity::handleCustomInput() {
   // Long press BACK (1s+) goes to root folder (Books mode only).
   // In firmware-pick mode we keep navigation simple: short Back = up dir / cancel.
   if (mode == Mode::Books && mappedInput.wasReleased(MappedInputManager::Button::Back) &&
-      mappedInput.getHeldTime() >= GO_HOME_MS && basepath != "/") {
+      mappedInput.getHeldTime() >= GO_HOME_MS && basepath != (mode == Mode::Books ? hellosticky::sd::books() : "/")) {
     {
       // buildScreen() runs on the render task and reads basepath plus `files`
       // through the row provider; mutate only under the render lock.
       RenderLock lock(*this);
-      basepath = "/";
+      basepath = mode == Mode::Books ? hellosticky::sd::books() : "/";
       loadFiles();
       nav.selected = 0;
       nav.top = 0;
@@ -651,7 +650,7 @@ bool FileBrowserActivity::handleButtons() {
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     // Short press: go up one directory, or go home if at root
     if (mappedInput.getHeldTime() < GO_HOME_MS) {
-      if (basepath != "/") {
+      if (basepath != (mode == Mode::Books ? hellosticky::sd::books() : "/")) {
         const std::string oldPath = basepath;
 
         {
@@ -659,7 +658,7 @@ bool FileBrowserActivity::handleButtons() {
           // through the row provider; mutate only under the render lock.
           RenderLock lock(*this);
           basepath.replace(basepath.find_last_of('/'), std::string::npos, "");
-          if (basepath.empty()) basepath = "/";
+          if (basepath.empty()) basepath = mode == Mode::Books ? hellosticky::sd::books() : "/";
           loadFiles();
 
           const auto pos = oldPath.find_last_of('/');
@@ -711,8 +710,10 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
                                      int16_t(screen.device().height - body.bottom()), body.x});
   }
 
-  const int pathLength = std::snprintf(pathLabel, sizeof(pathLabel), tr(STR_BROWSER_MICROSD_PATH), basepath.c_str(),
-                                       basepath == "/" ? "" : "/");
+  const int pathLength = mode == Mode::Books
+                             ? std::snprintf(pathLabel, sizeof(pathLabel), "%s", basepath.c_str())
+                             : std::snprintf(pathLabel, sizeof(pathLabel), tr(STR_BROWSER_MICROSD_PATH), basepath.c_str(),
+                                             basepath == "/" ? "" : "/");
   const char* footerLocation = pathLength < 0 || size_t(pathLength) >= sizeof(pathLabel) ? basepath.c_str() : pathLabel;
 
   if (files.empty()) {
@@ -756,14 +757,15 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
 
 void FileBrowserActivity::drawChrome() {
   const char* folderName = mode == Mode::PickFirmware ? tr(STR_SELECT_FIRMWARE_FILE)
+                           : mode == Mode::Books      ? tr(STR_LIBRARY)
                            : chrome::lightHeader      ? tr(STR_BROWSE_FILES)
-                           : basepath == "/"          ? tr(STR_SD_CARD)
+                           : basepath == (mode == Mode::Books ? hellosticky::sd::books() : "/")          ? tr(STR_SD_CARD)
                                                       : basepath.c_str() + basepath.rfind('/') + 1;
   pixelui::drawHeader(renderer, folderName, unicodeNames || I18N.getLanguage() != Language::EN, nullptr, false, true);
 }
 
 void FileBrowserActivity::drawFooter() {
-  const char* backLabel = (basepath == "/") ? (mode == Mode::PickFirmware ? tr(STR_BACK) : tr(STR_HOME)) : tr(STR_BACK);
+  const char* backLabel = (basepath == (mode == Mode::Books ? hellosticky::sd::books() : "/")) ? (mode == Mode::PickFirmware ? tr(STR_BACK) : tr(STR_HOME)) : tr(STR_BACK);
   // In PickFirmware mode, Confirm on a .bin returns the path to the caller (not "open"); show
   // STR_SELECT instead. Directories in the same picker still descend, so keep STR_OPEN there.
   const bool selectingFirmwareFile = mode == Mode::PickFirmware && !files.empty() && nav.selected >= 0 &&

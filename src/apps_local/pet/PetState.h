@@ -97,6 +97,8 @@ struct Profile {
   uint64_t baselineSeconds = 0, readingSeconds = 0, noticedSeconds = 0;
   int64_t careAt = 0, restAt = 0;
   uint32_t spentFood = 0, birthDaySeconds = 0;
+  uint32_t shopMealsUsed = 0;
+  uint32_t shopMealsPurchased = 0;  // Supplied by the wallet when the profile is loaded.
   int32_t bornDay = 0, lastPetDay = 0, gameDay = 0;
   uint16_t owned = 0, memories = 0;
   uint32_t momentMask = 0, gamesWon = 0, treatments = 0;

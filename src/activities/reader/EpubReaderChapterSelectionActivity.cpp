@@ -1,5 +1,6 @@
 #include "EpubReaderChapterSelectionActivity.h"
 
+#include <BoardConfig.h>
 #include <FontCacheManager.h>
 #include <GfxRenderer.h>
 #include <I18n.h>
@@ -10,6 +11,7 @@
 #include "apps_local/ui/PixelMenuTheme.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
+#include "hellosticky/stationery_shell.h"
 
 namespace fui = freeink::ui;
 
@@ -107,6 +109,26 @@ void EpubReaderChapterSelectionActivity::activateIndex(const int index) {
   }
 }
 
+bool EpubReaderChapterSelectionActivity::drawsOwnStationeryFrame() const { return BoardConfig::isSticky(); }
+
+bool EpubReaderChapterSelectionActivity::handleCustomInput() {
+  if (!drawsOwnStationeryFrame() || !surfaceRevealed()) return false;
+  namespace paper = hellosticky::stationery;
+  int x = 0, y = 0;
+  if (!mappedInput.wasScreenTapped(x, y)) return false;
+  if (paper::homeBox(renderer.getScreenWidth()).contains(x, y)) {
+    activityManager.goHome();
+  } else if (paper::backBox().contains(x, y)) {
+    ActivityResult result;
+    result.isCancelled = true;
+    setResult(std::move(result));
+    finish();
+  } else {
+    return false;
+  }
+  return true;
+}
+
 bool EpubReaderChapterSelectionActivity::handleButtons() {
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     ActivityResult result;
@@ -131,7 +153,12 @@ bool EpubReaderChapterSelectionActivity::handleButtons() {
 void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   pixelui::bindFonts(uiTarget, renderer);
   uiTarget.setFont(4, toybox::kBookListFontId);
-  pixelui::begin(screen);
+  if (drawsOwnStationeryFrame()) {
+    constexpr auto inset = hellosticky::stationery::contentInset;
+    screen.setContentMarginAbsolute(fui::Insets{hellosticky::stationery::headerBottom + 16, inset, inset, inset});
+  } else {
+    pixelui::begin(screen);
+  }
 
   if (!epub) {
     return;
@@ -167,4 +194,7 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   screen.list(props);
 }
 
-void EpubReaderChapterSelectionActivity::drawChrome() { pixelui::drawHeader(renderer, tr(STR_SELECT_CHAPTER)); }
+void EpubReaderChapterSelectionActivity::drawChrome() {
+  if (drawsOwnStationeryFrame()) hellosticky::stationery::header(renderer, "Contents", "‹ Book");
+  else pixelui::drawHeader(renderer, tr(STR_SELECT_CHAPTER));
+}

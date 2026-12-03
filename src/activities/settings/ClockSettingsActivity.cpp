@@ -64,6 +64,7 @@ void ClockSettingsActivity::activateIndex(const int index) {
         LOG_ERR("CLKSET", "OOM: ManualClockActivity");
       return;
     case ITEM_TIMEZONE:
+      if (timezones::hasParentTimezone()) return;
       if (auto activity = makeUniqueNoThrow<TimezonePickerActivity>(renderer, mappedInput)) {
         startActivityForResult(std::move(activity), nullptr);
       } else {
@@ -71,6 +72,7 @@ void ClockSettingsActivity::activateIndex(const int index) {
       }
       return;
     case ITEM_DST:
+      if (timezones::hasParentTimezone()) return;
       SETTINGS.clockDst = (SETTINGS.clockDst + 1) % CrossPointSettings::CLOCK_DST_MODE_COUNT;
       timezones::applyToClock();
       break;
@@ -107,7 +109,7 @@ void ClockSettingsActivity::buildScreen(UiScreen& screen) {
   // the render pass allocates nothing.
   rowItems_[ITEM_TIMEZONE].subtitle = timezones::table()[timezones::activeIndex()].name;
   const uint8_t dst = SETTINGS.clockDst < CrossPointSettings::CLOCK_DST_MODE_COUNT ? SETTINGS.clockDst : uint8_t{0};
-  rowItems_[ITEM_DST].subtitle = I18N.get(dstNames[dst]);
+  rowItems_[ITEM_DST].subtitle = timezones::hasParentTimezone() ? "Managed by parent.json" : I18N.get(dstNames[dst]);
   rowItems_[ITEM_FORMAT].subtitle = SETTINGS.clockFormat == 1 ? tr(STR_CLOCK_FORMAT_12H) : tr(STR_CLOCK_FORMAT_24H);
   rowItems_[ITEM_DATE_FORMAT].subtitle = dateformat::label(dateformat::fromStored(SETTINGS.dateFormat));
   GUI.setCheckboxRow(rowItems_[ITEM_SHOW_ON_HOME], SETTINGS.clockShowInHeader);

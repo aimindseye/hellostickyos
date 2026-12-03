@@ -25,6 +25,7 @@ class PicrossActivity final : public Activity {
   void onEnter() override;
   void onExit() override;
   void loop() override;
+  bool drawsOwnStationeryFrame() const override;
   void render(RenderLock&&) override;
 
  private:

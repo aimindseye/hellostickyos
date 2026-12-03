@@ -17,42 +17,20 @@
 //
 // Nothing in here knows which game it is drawing for.
 #pragma once
-#include "chrome.h"
+#include "../chrome.h"
 #include "help.h"
 
 namespace gk {
 
 // --- the bar -----------------------------------------------------------------
-// More sits where the "?" used to: the same touch zone (HELP_W wide, reaching
-// below the bar), so the host's help tap is the More tap.
-inline void bar(ToolsHost& h, ToolsCanvas& c, const char* title, const char* corner = nullptr) {
-  h.topBar(title, false);
-  const int w = c.width();
-  chrome2::moreDots(c, w - HELP_W / 2, TOPBAR_H / 2);
-  if (corner && corner[0]) {
-    const int cw = c.textWidth(corner, TS_SMALL);
-    // Right-aligned against the dots, and only if it stays clear of the title
-    // (d75: measured against the title as drawn -- in Prompt "FOUR IN A ROW"
-    // reached "2 players").
-    const int room = w - 2 * BACK_W - 8;
-    int tw = c.textTrackedWidth(title, TS_MED, true, 2);
-    if (tw > room) tw = room;
-    const int titleRight = w / 2 + tw / 2;
-    if (cw <= BACK_W - 12 && w - HELP_W - cw >= titleRight + 8)
-      c.text(w - HELP_W - cw, (TOPBAR_H - c.textHeight(TS_SMALL)) / 2, corner, TS_SMALL, true);
-  }
-}
-inline bool isMore(ToolsHost& h, int x, int y) { return h.isHelpTap(x, y); }
-
 // --- parts -------------------------------------------------------------------
-inline constexpr int STAT_H = 66;
+inline constexpr int STAT_H = 74;
 // A small label over a bold value, in a 2 px frame (kit "SCORE / BEST TILE").
 inline void stat(ToolsCanvas& c, const TRect& r, const char* label, const char* value) {
   c.fillRect(r.x, r.y, r.w, r.h, false);
-  c.drawRect(r.x, r.y, r.w, r.h, 2, true);
-  c.text(r.x + 10, r.y + 6, label, TS_SMALL, true);
-  c.textClipped(r.x + 10, r.y + 6 + c.textHeight(TS_SMALL) + 2, r.w - 16, value, TS_LARGE, true,
-                true);
+  tdraw::roundRect(c, r.x, r.y, r.w, r.h, 12, 2, true);
+  c.text(r.x + 12, r.y + 4, label, TS_SMALL, true);
+  c.textClipped(r.x + 12, r.y + 30, r.w - 24, value, TS_MED, true, true);
 }
 inline void statInt(ToolsCanvas& c, const TRect& r, const char* label, int v) {
   char b[16];

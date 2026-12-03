@@ -18,7 +18,7 @@
 namespace petui {
 namespace widget {
 inline constexpr int GAP = 8, BORDER = 2;
-inline constexpr uint8_t CONTROL_RADIUS = 12;
+inline constexpr uint8_t CONTROL_RADIUS = hellosticky::stationery::cornerRadius;
 inline constexpr auto ink = fui::Paint::solid(fui::Color::Black);
 inline constexpr auto paper = fui::Paint::solid(fui::Color::White);
 inline constexpr int CARE_METRICS_H = 84, CARE_ACTIONS_H = 92, HOME_SLOTS_H = 104, HOME_PROJECT_H = 180,
@@ -129,7 +129,7 @@ inline void icon(toybox::Screen& s, fui::Rect r, const freeink::Icon& mark, bool
 inline bool button(toybox::Screen& s, Work& w, fui::Rect r, const char* label, fui::ActionId id, int value = 0,
                    bool filled = false, const freeink::Icon* mark = nullptr, bool enabled = true) {
   shadow(s, r);
-  const bool inverse = enabled && s.frame().buttonSelected(id, value, filled);
+  const bool selected = enabled && s.frame().buttonSelected(id, value, filled);
   w.button = {};
   w.button.label = "";
   w.button.action = enabled ? id : fui::NO_ACTION;
@@ -140,8 +140,15 @@ inline bool button(toybox::Screen& s, Work& w, fui::Rect r, const char* label, f
     style->radius = CONTROL_RADIUS;
     style->borderWidth = BORDER;
   }
+  if (filled) {
+    w.button.styles.selected.background = ink;
+    w.button.styles.selected.foreground = paper;
+    w.button.styles.focused = w.button.styles.active = w.button.styles.selected;
+  }
+  if (!enabled && filled) w.button.styles.disabled.background = fui::Paint::dither(fui::Color::LightGray);
   w.button.minTouchSize = MIN_CONTROL_TOUCH;
-  w.button.state = !enabled ? fui::StateDisabled : inverse ? fui::StateSelected : fui::StateNormal;
+  w.button.state = !enabled ? fui::StateDisabled : selected ? fui::StateSelected : fui::StateNormal;
+  const bool inverse = w.button.styles.resolve(w.button.state).foreground.color == fui::Color::White;
   // The row wrapper forces its 44px target even for an explicit compact rectangle.
   fui::button(s.frame(), r, w.button);
   if (mark) {

@@ -38,7 +38,7 @@ inline void styleConfiguration(fui::ListProps& props, bool checkboxRows = true) 
 inline const char* label(Shortcut shortcut, bool lightOn = true, bool warmOn = true, bool plugins = false) {
   switch (shortcut) {
     case Shortcut::Dark:
-      return tr(STR_NIGHT_MODE);
+      return "Night";
     case Shortcut::Refresh:
       return tr(STR_QUICK_REFRESH);
     case Shortcut::Rotate:

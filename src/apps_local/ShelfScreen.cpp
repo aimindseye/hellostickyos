@@ -103,10 +103,8 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
   if (choosing) heading.trailingLabel = kDoneChip;
   if (!choosing) {
     heading.mark = fui::bitmapFromIcon(extra_dashboard_eye_32);
-    heading.secondaryMark = fui::bitmapFromIcon(icon_download_32);
   }
-  fui::Rect storeMark{};
-  pixelui::header(screen.target(), device, heading, nullptr, &storeMark);
+  pixelui::header(screen.target(), device, heading);
   const auto geometry = pixelui::geometry(device);
   backui::publish(heading.back, geometry.back);
   fui::ButtonProps headerHit;
@@ -119,10 +117,6 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
     headerTarget.width = static_cast<int16_t>(device.width - headerTarget.x);
   }
   screen.button(headerHit, headerTarget);
-  // Registered after the header-wide toggle so the App Store mark wins its own
-  // area (routing takes the newest hit first).
-  if (!storeMark.empty()) screen.frame().hit(storeMark, ActionOpenStore, 0, fui::InputTouch);
-
   pixelui::begin(screen, model.pageCount > 1 ? pagerReserve() : 0);
   if (model.pageCount > 1) {
     const auto body = pixelui::geometry(device).body;

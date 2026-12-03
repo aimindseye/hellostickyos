@@ -4,10 +4,8 @@
 #include <filesystem>
 
 #include "../../src/apps_local/carnivoro/CarnivoroCore.h"
-#include "../../src/apps_local/chess/puzzles/ChessPuzzleCore.h"
 #include "../../src/apps_local/game2048/Game2048Store.h"
 #include "../../src/apps_local/intercept/InterceptCore.h"
-#include "../../src/apps_local/murdle/MurdleSave.h"
 #include "../../src/apps_local/picross/PicrossSave.h"
 #include "../../src/apps_local/pomodoro/PomodoroCore.h"
 #include "../../src/apps_local/wordle/LocalWordle.h"
@@ -23,17 +21,6 @@ int main(int argc, char** argv) {
   const auto dir = fs::path(argv[1]);
   if (dir.filename() != ".crosspoint" || !fs::exists(dir.parent_path() / "CROSSNEXT-SIMULATOR-CARD.json")) return 1;
   uint8_t bytes[carnivoro::kSaveBytes]{};
-  uint32_t generation = 0;
-  chesspuzzle::Progress chess, chessCopy;
-  for (int n = 0; n < 31; ++n) chesspuzzle::markSolved(chess, n);
-  for (int n = 400; n < 412; ++n) chesspuzzle::markSolved(chess, n);
-  chess.cursor[0] = 31;
-  chess.cursor[1] = 12;
-  chess.lastIndex = 31;
-  chesspuzzle::encode(chess, 1, bytes);
-  if (!chesspuzzle::decode(bytes, chessCopy, generation)) return 3;
-  write(dir, "chess-puzzles-a.bin", bytes, chesspuzzle::kProgressBytes);
-
   picross::Board board, boardCopy;
   picross::Progress progress, progressCopy;
   for (int n = 0; n < 28; ++n) progress.markSolved(n);
@@ -99,13 +86,5 @@ int main(int argc, char** argv) {
   if (!intercept::decode(bytes, storyCopy)) return 9;
   write(dir, "intercept.dat", bytes, 32);
 
-  murdlesave::State murdle{};
-  murdle.caseNumber = 18;
-  murdle.solvedCount = 17;
-  for (int n = 0; n < 17; ++n) murdle.completed[n / 8] |= 1u << (n % 8);
-  murdlesave::encode(murdle, bytes);
-  murdlesave::State murdleCopy{};
-  if (!murdlesave::decode(bytes, murdlesave::kBytes, murdleCopy)) return 10;
-  write(dir, "murdle.sav", bytes, murdlesave::kBytes);
-  std::puts("Eight game/app save formats round-trip correctly.");
+  std::puts("Six game/app save formats round-trip correctly.");
 }

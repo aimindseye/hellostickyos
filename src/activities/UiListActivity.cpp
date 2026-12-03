@@ -1,5 +1,7 @@
 #include "UiListActivity.h"
 
+#include <BoardConfig.h>
+
 #include <GfxRenderer.h>
 #include <I18n.h>
 #include <Logging.h>
@@ -11,6 +13,7 @@
 #include "apps_local/ui/PixelMenuTheme.h"
 #include "apps_local/ui/SettingsMenuStyle.h"
 #include "components/UITheme.h"
+#include "hellosticky/stationery_shell.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
@@ -168,6 +171,10 @@ void UiListActivity::syncListViewport(UiScreen& screen, fui::ListProps& props, c
 void UiListActivity::drawChrome() {
   const char* title = headerTitle();
   if (!title) return;
+  if (BoardConfig::isSticky()) {
+    hellosticky::stationery::mappedCompactHeader(renderer, title);
+    return;
+  }
   if (pixelChrome) {
     pixelui::drawHeader(renderer, title, I18N.getLanguage() != Language::EN);
     return;
@@ -180,6 +187,8 @@ void UiListActivity::drawFooter() {
   const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 }
+
+bool UiListActivity::drawsOwnStationeryFrame() const { return BoardConfig::isSticky(); }
 
 void UiListActivity::render(RenderLock&&) {
   const auto started = millis();

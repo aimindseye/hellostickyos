@@ -1,5 +1,6 @@
 #include "ShelfFolderActivity.h"
 
+#include <BoardConfig.h>
 #include <FreeInkUIIcon.h>
 #include <I18n.h>
 #include <Logging.h>
@@ -12,6 +13,7 @@
 #include "ui/ToyboxFonts.h"
 #include "ui/ToyboxTheme.h"
 #include "ui/PixelText.h"
+#include "hellosticky/stationery_shell.h"
 
 std::unique_ptr<Activity> ShelfFolderActivity::create(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                                       const int folderIndex) {
@@ -71,7 +73,7 @@ void ShelfFolderActivity::onEnter() {
                    mappedInput.isPressed(MappedInputManager::Button::NavPrevious));
   toybox::ensureFonts(renderer);
   itemCount = rowsInList();
-  selected = 0;
+  selected = usesGameShelf() ? std::max(0, shelf::resumeRowIn(folder)) : 0;
   buttonCursorVisible = false;
   // The page itself is built in render(), which is the only place that knows how
   // many rows fit.
@@ -129,6 +131,10 @@ bool ShelfFolderActivity::showPage(const int page) {
 }
 
 void ShelfFolderActivity::loop() {
+  if (usesGameShelf()) {
+    loopGameShelf();
+    return;
+  }
   namespace fui = freeink::ui;
   if (!navigation.capture(mappedInput, millis())) LOG_ERR("SHELF", "Navigation queue full");
   RenderLock lock(RenderLock::Mode::Try);
@@ -239,10 +245,6 @@ void ShelfFolderActivity::loop() {
     if (item >= 0) shelf::openItem(folder, item, renderer, mappedInput);
     return;
   }
-  if (event.action == shelfui::ActionOpenStore) {
-    shelf::openAppStore(folder, renderer, mappedInput);
-    return;
-  }
   if (event.action == shelfui::ActionChoose) {
     setChoosing(!choosing);
     return;
@@ -266,6 +268,10 @@ void ShelfFolderActivity::loop() {
 }
 
 void ShelfFolderActivity::render(RenderLock&&) {
+  if (usesGameShelf()) {
+    renderGameShelf();
+    return;
+  }
   namespace fui = freeink::ui;
 
   const shelf::Folder& self = shelf::folders()[folder];
@@ -320,5 +326,129 @@ void ShelfFolderActivity::render(RenderLock&&) {
       choosing ? mappedInput.mapLabels(tr(STR_DONE), tr(STR_UI_SHOW_HIDE_06C236), tr(STR_2048_UP), tr(STR_2048_DOWN))
                : mappedInput.mapLabels(tr(STR_QUEST_BACK), tr(STR_OPEN), tr(STR_2048_UP), tr(STR_2048_DOWN));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  renderer.displayBuffer();
+}
+
+
+namespace {
+namespace paper = hellosticky::stationery;
+using hellosticky::bento::Box;
+constexpr int gamesTop = paper::headerBottom + 16;
+constexpr int gameRowPitch = 68;
+
+Box gameRow(int width, int index) {
+  return {paper::contentInset, gamesTop + index * gameRowPitch, width - 2 * paper::contentInset, gameRowPitch - 8};
+}
+
+Box shelfPageButton(int width, int height, bool next) {
+  return {next ? width - paper::contentInset - 96 : paper::contentInset, height - 96, 96, 44};
+}
+
+int gamesPerPage(int height) {
+  return std::max(1, (height - gamesTop - 106) / gameRowPitch);
+}
+}
+
+bool ShelfFolderActivity::usesGameShelf() const { return folder == 0 && BoardConfig::isSticky(); }
+
+bool ShelfFolderActivity::drawsOwnStationeryFrame() const { return usesGameShelf(); }
+
+void ShelfFolderActivity::loopGameShelf() {
+  if (!surfaceRevealed()) return;
+  RenderLock lock(*this);
+  using Button = MappedInputManager::Button;
+  const int w = renderer.getScreenWidth(), h = renderer.getScreenHeight();
+  int x = 0, y = 0;
+  const bool tap = mappedInput.wasScreenTapped(x, y);
+  if (tap && paper::homeBox(w).contains(x, y)) {
+    activityManager.goHome();
+    return;
+  }
+  if (mappedInput.wasReleased(Button::Back) || (gameDetail >= 0 && tap && paper::backBox().contains(x, y))) {
+    if (showingHelp) showingHelp = false;
+    else if (gameDetail >= 0) gameDetail = -1;
+    else {
+      activityManager.goHome();
+      return;
+    }
+    requestUpdate();
+    return;
+  }
+  const bool confirm = mappedInput.wasReleased(Button::Confirm);
+  if (gameDetail >= 0) {
+    if (showingHelp) {
+      if (confirm) {
+        showingHelp = false;
+        requestUpdate();
+      }
+    } else if (confirm || (tap && gameRow(w, 0).contains(x, y))) {
+      if (!shelf::openItem(folder, gameDetail, renderer, mappedInput)) {
+        shelf::openFolder(folder, renderer, mappedInput);
+      }
+    } else if (tap && gameRow(w, 1).contains(x, y)) {
+      showingHelp = true;
+      requestUpdate();
+    }
+    return;
+  }
+  if (!itemCount) return;
+  const int pageSize = gamesPerPage(h);
+  const int first = selected / pageSize * pageSize;
+  if (confirm) {
+    gameDetail = itemAtRow(selected);
+    requestUpdate();
+    return;
+  }
+  const bool up = mappedInput.wasReleased(Button::Up), down = mappedInput.wasReleased(Button::Down);
+  if (up || down) {
+    selected = std::clamp(selected + (down ? 1 : -1), 0, itemCount - 1);
+    requestUpdate();
+    return;
+  }
+  if (!tap) return;
+  if (first > 0 && shelfPageButton(w, h, false).contains(x, y)) selected = first - pageSize;
+  else if (first + pageSize < itemCount && shelfPageButton(w, h, true).contains(x, y)) selected = first + pageSize;
+  else {
+    for (int i = 0; i < pageSize && first + i < itemCount; ++i) {
+      if (!gameRow(w, i).contains(x, y)) continue;
+      selected = first + i;
+      gameDetail = itemAtRow(selected);
+      break;
+    }
+  }
+  requestUpdate();
+}
+
+void ShelfFolderActivity::renderGameShelf() {
+  renderer.clearScreen();
+  const int w = renderer.getScreenWidth(), h = renderer.getScreenHeight();
+  const auto& games = shelf::folders()[folder];
+  if (gameDetail >= 0) {
+    const auto& game = games.items[gameDetail];
+    paper::header(renderer, showingHelp ? "How to play" : game.displayTitle,
+                  "‹ Back");
+    if (showingHelp) {
+      const auto lines = renderer.wrappedText(paper::labelFont, game.instructions, w - 2 * paper::contentInset, 6);
+      int y = gamesTop;
+      for (const auto& line : lines) {
+        renderer.drawText(paper::labelFont, paper::contentInset, y, line.c_str());
+        y += renderer.getLineHeight(paper::labelFont) + 4;
+      }
+    } else {
+      paper::button(renderer, gameRow(w, 0), game.supportsResume ? "Play / Resume" : "Play");
+      paper::button(renderer, gameRow(w, 1), "How to play");
+    }
+  } else {
+    paper::header(renderer, "Games Shelf");
+    const int pageSize = gamesPerPage(h);
+    const int first = selected / pageSize * pageSize;
+    for (int i = 0; i < pageSize && first + i < itemCount; ++i) {
+      const int item = itemAtRow(first + i);
+      if (item >= 0) paper::button(renderer, gameRow(w, i), games.items[item].displayTitle, first + i == selected);
+    }
+    if (first > 0) paper::button(renderer, shelfPageButton(w, h, false), "‹ Prev");
+    if (first + pageSize < itemCount) paper::button(renderer, shelfPageButton(w, h, true), "Next ›");
+    if (!itemCount) renderer.drawCenteredText(paper::labelFont, gamesTop, "No games on this shelf.");
+  }
   renderer.displayBuffer();
 }

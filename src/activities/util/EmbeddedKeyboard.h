@@ -39,7 +39,7 @@ class EmbeddedKeyboard {
   Event poll(const MappedInputManager& input, bool captureNow = true);
   void didPaint();
   void draw(freeink::ui::DrawTarget& target, const freeink::ui::DeviceContext& device, freeink::ui::Rect box);
-  void drawName(toybox::Screen& screen, const char* title, const NamePresentation& presentation);
+  void drawName(toybox::Screen& screen, const char* title, const NamePresentation& presentation, bool drawHeader = true);
   void drawGame(freeink::ui::DrawTarget& target, const freeink::ui::DeviceContext& device, freeink::ui::Rect box,
                 const void* context, wordlekeys::Tone (*keyTone)(const void*, const char*));
   unsigned rows() const;

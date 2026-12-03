@@ -176,8 +176,11 @@ inline void heading(toybox::Screen& s, fui::Rect r, const char* label) {
     pixelui::copyCaps(copy, sizeof(copy), label);
   fui::TextStyle style;
   style.font = 0;
-  const int width = std::min(int(r.width) - 12, int(s.target().measureText(0, copy, style).width) + 12);
-  dashboard::text(s, fui::makeRect(r.x, r.y, width, r.height), copy, 0, fui::TextAlign::Left);
+  style.bold = true;
+  const auto labelBox = fui::makeRect(
+      r.x, r.y, std::min(int(r.width), int(s.target().measureText(0, copy, style).width) + 12), r.height);
+  s.target().text(toybox::inkCentred(s.target(), labelBox, style), copy, style);
+  const int width = labelBox.width;
   if (width + 12 < r.width)
     s.target().line({int16_t(r.x + width + 8), int16_t(r.y + r.height / 2)}, {r.right(), int16_t(r.y + r.height / 2)},
                     2, dashboard::ink);

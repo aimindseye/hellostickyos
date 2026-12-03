@@ -32,7 +32,13 @@
 
 #include <algorithm>
 #include <cstring>
+#include <ctime>
+#include <string>
 
+#include "hellosticky/stationery_frame.h"
+#include "hellosticky/voice_studio.h"
+#include "hellosticky/parent_config_io.h"
+#include "hellosticky/sd_paths.h"
 #include "CrossPointSettings.h"
 #if FREEINK_CAP_BLE_HID_HOST
 #endif
@@ -61,6 +67,8 @@
 #include "apps_local/ui/RemoteBindingActions.h"
 #include "apps_local/ui/RemoteShortcutChoices.h"
 #include "apps_local/words/DictionaryDefaults.h"
+#include "hellosticky/study_gate.h"
+#include "hellosticky/hk_study_tutor.h"
 
 // How long the device sleeps before waking itself, in microseconds. 0 means
 // only the power button ends a sleep, which is how every build has behaved
@@ -128,6 +136,71 @@ static unsigned long lastX4ProPowerClickAt = 0;
 namespace {
 constexpr unsigned long X4PRO_POWER_DOUBLE_CLICK_MS = 500;
 constexpr unsigned long X4PRO_POWER_CLICK_MAX_HOLD_MS = 300;
+
+void initHelloStickyConfigFromSd() {
+  hellosticky::StudyGate::instance().begin();
+
+  const char* path = hellosticky::sd::parentConfig();
+  std::string json;
+  if (!hellosticky::readParentConfig(json)) {
+    LOG_INF("HK", "No readable parent config at %s", path);
+    return;
+  }
+
+  if (hellosticky::StudyGate::instance().loadParentConfig(json.c_str())) {
+    LOG_INF("HK", "Loaded %s (%zu bytes)", path, json.size());
+  } else {
+    LOG_ERR("HK", "Invalid JSON in %s", path);
+  }
+}
+
+bool parentWifiJoining = false;
+uint32_t parentWifiStarted = 0;
+
+void startParentWifi() {
+  const auto& cfg = hellosticky::StudyGate::instance().config();
+  if (cfg.wifiSsid.empty() || SETTINGS.ble.enabled || WiFi.getMode() != WIFI_MODE_NULL ||
+      devmode::holdsRadio() || devmode::inhibitsSleep()) return;
+  if (cfg.wifiSsid.size() > 32 || cfg.wifiPassword.size() > 64) {
+    LOG_ERR("HK", "Invalid Wi-Fi credentials in parent.json");
+    return;
+  }
+  WiFi.persistent(false);
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(cfg.wifiSsid.c_str(), cfg.wifiPassword.c_str());
+  parentWifiStarted = millis();
+  parentWifiJoining = true;
+  LOG_INF("HK", "Connecting to Wi-Fi configured in parent.json");
+}
+
+void pollParentWifi(bool homeShown) {
+  const bool connected = WiFi.status() == WL_CONNECTED;
+  static uint32_t lastPoll = 0;
+  const uint32_t now = millis();
+  if (now - lastPoll < 1000) return;
+  lastPoll = now;
+
+  static bool previouslyConnected = false;
+  static std::time_t paintedMinute = -1;
+  const std::time_t minute = homeShown ? std::time(nullptr) / 60 : paintedMinute;
+  if (homeShown && (connected != previouslyConnected || minute != paintedMinute)) {
+    hellosticky::StudyGate::instance().syncLocalDay();
+    paintedMinute = minute;
+    activityManager.requestUpdate();
+  }
+  previouslyConnected = connected;
+  if (!parentWifiJoining) return;
+  const auto& cfg = hellosticky::StudyGate::instance().config();
+  if (connected && WiFi.SSID() == String(cfg.wifiSsid.c_str())) {
+    trustedtime::startSync();
+    parentWifiJoining = false;
+    LOG_INF("HK", "Parent Wi-Fi connected; syncing the clock");
+  } else if (now - parentWifiStarted >= 15000) {
+    parentWifiJoining = false;
+    LOG_INF("HK", "Parent Wi-Fi connection timed out");
+  }
+}
+
 }  // namespace
 
 // A wake hold must never become an in-app power-button action.  Boot may continue
@@ -790,6 +863,7 @@ void setup() {
   unattendedWakeMagic = 0;
 
   gpio.begin();
+  renderer.setFrameDecoration(hellosticky::stationery::drawFrame);
 
 #if !SOC_PM_SUPPORT_EXT1_WAKEUP
   // X4 battery latch: GPIO13 drives the battery MOSFET gate. Deep sleep holds
@@ -848,7 +922,13 @@ void setup() {
   // silently vanished until a store write happened to run first. Create it at
   // mount, idempotently, so no writer depends on which save ran first.
   Storage.mkdir("/.crosspoint");
-  if (!Storage.ensureDirectoryExists("/FLASHCARDS")) LOG_ERR("MAIN", "Cannot create /FLASHCARDS");
+  hellosticky::sd::detectLayout();
+  for (const char* path : {hellosticky::sd::books(), hellosticky::sd::decks(), hellosticky::sd::tutor(),
+                           "/sd/dicts", "/sd/config", hellosticky::sd::voiceNotes}) {
+    if (!Storage.ensureDirectoryExists(path)) LOG_ERR("HK", "Cannot create %s", path);
+  }
+
+  initHelloStickyConfigFromSd();
 
   // Prices the sleep we just came out of, if there was one. Reads the gauge,
   // appends a line, clears the mark; silent when there is nothing to price.
@@ -882,6 +962,12 @@ void setup() {
   devreport::begin(rebootedFromPanic, panicReasonRecorded);
   // Push the saved timezone's POSIX rule into the clock (migrating the legacy
   // UTC-offset setting on first boot after the update).
+  const auto& parentTimezone = hellosticky::StudyGate::instance().config().timezone;
+  if (!parentTimezone.empty() && !timezones::setParentTimezone(parentTimezone)) {
+    LOG_ERR("HK", "Unsupported parent timezone: %s", parentTimezone.c_str());
+  } else if (!parentTimezone.empty()) {
+    LOG_INF("HK", "Applied parent timezone: %s", parentTimezone.c_str());
+  }
   timezones::applyToClock();
   // FORK CHANGE: English is the only built-in language; Vietnamese and the
   // others load from /languages/*.cplang (upstream 2.0 language packs).
@@ -889,10 +975,11 @@ void setup() {
   if (dictionarydefaults::apply(SETTINGS) || languageAdopted) SETTINGS.saveToFile();
   UITheme::getInstance().reload();
   ButtonNavigator::setMappedInputManager(mappedInputManager);
-  pluginevents::refreshSubscriptions();
+  SETTINGS.pluginsEnabled = 0;
   // Restore the monotonic clock floor before anything reads time() (event
   // timestamps, loan-expiry checks).
   trustedtime::init();
+  hellosticky::StudyGate::instance().syncLocalDay();
 
   // Frontlight PWM up (no-op on boards without one). Brightness and warmth are
   // always restored from persisted settings, but the light itself comes up DARK
@@ -1142,6 +1229,7 @@ void setup() {
   // Last, and non-blocking: storage is mounted by now (the setting and the
   // credentials are both files on the card) and boot must not wait on an AP.
   devmode::begin();
+  startParentWifi();
 
   allowSleepAt = millis() + 2000;
 }
@@ -1197,7 +1285,8 @@ void loop() {
   ++loopPasses;
 #endif
 
-  gpio.setSharedConfirmPowerShortPressEmitsPower(SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP);
+  gpio.setSharedConfirmPowerShortPressEmitsPower(BoardConfig::isSticky() ||
+                                                 SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP);
   mappedInputManager.setReaderTextContext(activityManager.readerTextInputActive());
   mappedInputManager.update();
 
@@ -1346,7 +1435,7 @@ void loop() {
   // Let wake continue as soon as its hold has been verified. The release can
   // arrive after setup, so consume that one input frame rather than making it
   // a page turn, refresh, or other short power-button action.
-  if (wakePowerReleasePending && !gpio.isPressed(HalGPIO::BTN_POWER)) {
+  if (wakePowerReleasePending && !gpio.isPressed(HalGPIO::BTN_POWER) && !hellosticky::voiceButtonPressed()) {
     wakePowerReleasePending = false;
     return;
   }
@@ -1376,6 +1465,27 @@ void loop() {
     screenshotComboActive = false;
   }
 
+  bool voiceOwnsPowerEvent = false;
+#if FREEINK_DEVICE_STICKY && !defined(SIMULATOR)
+  static bool voicePressed = false;
+  static bool voiceHeld = false;
+  static uint32_t voicePressMs = 0;
+  const bool physicalOk = hellosticky::voiceButtonPressed();
+  if (voiceHeld) mappedInputManager.suppressNextRelease(MappedInputManager::Button::Confirm);
+  if (physicalOk && !voicePressed) voicePressMs = millis();
+  if (physicalOk && !voiceHeld && !wakePowerReleasePending && millis() >= allowSleepAt &&
+      std::strcmp(activityManager.currentActivityName(), "VoiceStudio") != 0 &&
+      millis() - voicePressMs >= static_cast<uint32_t>(hellosticky::StudyGate::instance().config().voiceHoldMs)) {
+    if (auto voice = hellosticky::createVoiceOverlay(renderer, mappedInputManager)) {
+      activityManager.pushActivity(std::move(voice));
+      voiceHeld = true;
+    }
+  }
+  voiceOwnsPowerEvent = voiceHeld;
+  voicePressed = physicalOk;
+  if (!physicalOk) voiceHeld = false;
+#endif
+
   if (BoardConfig::hasTouch()) {
     const auto powerAction = powermenu::take();
     if (powerAction != powermenu::Action::None) {
@@ -1395,12 +1505,17 @@ void loop() {
     }
     static powermenu::ButtonPolicy powerButton;
     const auto physicalPress =
-        powerButton.update(gpio.isPressed(HalGPIO::BTN_POWER), gpio.wasReleased(HalGPIO::BTN_POWER),
+        powerButton.update(!voiceOwnsPowerEvent && gpio.isPressed(HalGPIO::BTN_POWER),
+                           !voiceOwnsPowerEvent && gpio.wasReleased(HalGPIO::BTN_POWER),
                            gpio.getPowerButtonHeldTime(), millis() >= allowSleepAt);
     const auto press = mappedInputManager.remotePowerClick() && millis() >= allowSleepAt
                            ? powermenu::ButtonAction::ShortPress
                            : physicalPress;
-    switch (powermenu::configuredAction(press, SETTINGS.touchPowerShortAction, SETTINGS.touchPowerLongAction)) {
+    const auto shortAction = BoardConfig::isSticky() ? uint8_t(powermenu::PressAction::Sleep)
+                                                     : SETTINGS.touchPowerShortAction;
+    const auto longAction = BoardConfig::isSticky() ? uint8_t(powermenu::PressAction::Menu)
+                                                    : SETTINGS.touchPowerLongAction;
+    switch (powermenu::configuredAction(press, shortAction, longAction)) {
       case powermenu::PressAction::Sleep:
         enterDeepSleep();
         return;
@@ -1475,7 +1590,9 @@ void loop() {
   // AND never slept, which is a worse battery story than the panel promises and
   // a faster clock for anything grinding the pairing endpoint. Idle power
   // saving still engages; the device simply stays reachable.
-  const unsigned long sleepTimeoutMs = SETTINGS.getSleepTimeoutMs();
+  const unsigned long sleepTimeoutMs =
+      BoardConfig::isSticky() ? hellosticky::StudyGate::instance().config().idleStandbyMinutes * 60000UL
+                              : SETTINGS.getSleepTimeoutMs();
   if (sleepTimeoutMs > 0 && !devmode::inhibitsSleep() && millis() - lastActivityTime >= sleepTimeoutMs) {
     LOG_DBG("SLP", "Auto-sleep triggered after %lu ms of inactivity", sleepTimeoutMs);
     enterDeepSleep(true);
@@ -1585,6 +1702,8 @@ void loop() {
       lastBatteryPercent = percent;
     }
   }
+
+  pollParentWifi(homeShown);
 
   const unsigned long activityStartTime = millis();
   activityManager.loop();

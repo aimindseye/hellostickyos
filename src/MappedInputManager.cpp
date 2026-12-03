@@ -636,6 +636,17 @@ bool MappedInputManager::wasReaderTextSettingsGesture() const {
 }
 
 bool MappedInputManager::wasHomeGesture() const {
+  if (BoardConfig::isSticky()) {
+    if (homeAction == HomeButtonAction::Home || wasBottomEdgeUpSwipe()) return true;
+    if (isTouchscreenLocked()) return false;
+    float nx = 0.0f, ny = 0.0f;
+    if (!gpio.wasTouchTap(nx, ny)) return false;
+    int x = 0, y = 0;
+    renderer.tapToLogical(nx, ny, x, y);
+    if (!HeaderHomeTapTarget::contains(x, y)) return false;
+    rememberTouchHeldTime();
+    return true;
+  }
   return gpio.hasHomeKey() ? homeAction == HomeButtonAction::Home : wasBottomEdgeUpSwipe();
 }
 

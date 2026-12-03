@@ -31,12 +31,15 @@ class DictionaryDefinitionActivity final : public Activity, protected UiAppHost 
         htmlDefinition(htmlDefinition),
         captureNotice(captureNotice) {}
 
+  void setReaderBackdrop(std::unique_ptr<Page> page, int left, int top, std::string title, std::string dictionary);
+  bool drawsOwnStationeryFrame() const override { return !readerTitle.empty(); }
   void enableLookup(Dictionary& dictionary, const std::string& query);
   void onEnter() override;
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
   bool handleHomeGesture() override {
+    if (!readerTitle.empty()) return false;
     finish();
     return true;
   }
@@ -60,6 +63,12 @@ class DictionaryDefinitionActivity final : public Activity, protected UiAppHost 
   };
 
   BodyArea bodyArea() const;
+  void renderReaderDefinition();
+  void loopReaderDefinition();
+  std::unique_ptr<Page> readerBackdrop;
+  std::string readerTitle, readerDictionary;
+  int readerLeft = 0, readerTop = 0;
+
   bool layoutHtmlPages();
   void wrapText();
   int measureSpan(int fontId, const char* text, size_t len) const;

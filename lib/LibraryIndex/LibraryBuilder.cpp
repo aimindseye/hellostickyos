@@ -11,6 +11,7 @@
 #include <Memory.h>
 #include <Utf8.h>
 #include <Xtc.h>
+#include <Txt.h>
 
 #include <algorithm>
 #include <atomic>
@@ -296,7 +297,8 @@ int findPrior(WalkState& st, const uint64_t pathHash) {
   const int priorIndex = findPrior(st, entry.pathHash);
 
   const bool isXtc = FsHelpers::hasXtcExtension(name);
-  const bool extractionExpected = st.readMetadata && (FsHelpers::hasEpubExtension(name) || isXtc);
+  const bool isText = Txt::isTxtOrMd(name);
+  const bool extractionExpected = st.readMetadata && (FsHelpers::hasEpubExtension(name) || isXtc || isText);
   const uint8_t expectedStatus = extractionExpected ? CLIX_METADATA_EXTRACTED : CLIX_METADATA_NOT_ATTEMPTED;
   bool reuseMetadata = false;
   ClixRecord priorRecord{};
@@ -343,7 +345,10 @@ int findPrior(WalkState& st, const uint64_t pathHash) {
     st.stats->parsed++;
     std::string bookTitle;
     bool loaded = false;
-    if (isXtc) {
+    if (isText) {
+      bookTitle = Txt::displayTitle(fullPath);
+      loaded = true;
+    } else if (isXtc) {
       Xtc xtc(fullPath, CACHE_DIR);
       loaded = xtc.load();
       if (loaded) {
@@ -594,6 +599,7 @@ bool emitIndex(const char* folderStagePath, WalkState& st, const uint16_t* order
   header.nextFirstSeen = st.nextFirstSeen;
   header.metadataEnabled = st.readMetadata;
   header.reserved[0] = content::VISIBILITY_VERSION;
+  header.reserved[2] = CLIX_TEXT_TITLE_VERSION;
   // Placeholder only. Degradations are known after the sorts have run.
   header.flags = 0;
   // The blob is the LAST section, so its size affects only selfSize — every
@@ -1236,7 +1242,8 @@ bool buildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readM
 
   if (previous.isOpen() && previous.header().formatVersion == CLIX_FORMAT_VERSION && st.books == priorCount &&
       st.reused == priorCount && stats.metadataReused == priorCount && st.unreadableSkipped == 0 &&
-      previous.header().reserved[0] == content::VISIBILITY_VERSION && previous.header().reserved[1] == 1) {
+      previous.header().reserved[0] == content::VISIBILITY_VERSION && previous.header().reserved[1] == 1 &&
+      previous.header().reserved[2] == CLIX_TEXT_TITLE_VERSION) {
     previous.close();
     Storage.remove(STAGE_PATH);
     Storage.remove(folderStagePath.c_str());

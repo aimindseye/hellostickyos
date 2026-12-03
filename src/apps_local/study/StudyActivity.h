@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 // The flashcard app. Reads a deck converted from Mario's Anki collection off
 // the SD card, schedules with FSRS-5 plus Anki's learning steps, and draws a
 // card face that follows his own Anki template -- including randomising the
@@ -50,6 +52,8 @@ class StudyActivity final : public Activity {
 
   void onEnter() override;
   void onExit() override;
+  void prepareForSleep() override;
+  bool drawsOwnStationeryFrame() const override;
   void loop() override;
   void render(RenderLock&&) override;
 
@@ -238,6 +242,7 @@ class StudyActivity final : public Activity {
     // rather than a sentinel value.
     uint32_t revlogOffset = 0;
     bool revlogWritten = false;
+    std::optional<uint32_t> questDay;
     Took took = Took::Nothing;     // where the card now on screen came from
     bool enteredLearning = false;  // grading put it into the step list
     int reviewed = 0;

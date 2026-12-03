@@ -13,7 +13,6 @@
 #include "MappedInputManager.h"
 #include "apps_local/ui/PixelMenuTheme.h"
 #include "components/UITheme.h"
-#include "WhatsNewActivity.h"
 
 namespace fui = freeink::ui;
 
@@ -21,7 +20,6 @@ namespace {
 enum MenuItem {
   ITEM_DEVICE = 0,
   ITEM_FIRMWARE,
-  ITEM_WHATS_NEW,
   ITEM_CHIP,
   ITEM_FLASH,
   ITEM_DISPLAY,
@@ -37,7 +35,7 @@ enum MenuItem {
 // these screenshots across every device language, so the labels must be
 // identical on every unit.
 const char* const menuNames[AboutActivity::ITEM_COUNT] = {
-    "Device", "Firmware", "What's New", "Chip", "Flash", "Display Controller", "Resolution", "Touch", "Frontlight",
+    "Device", "Firmware", "Chip", "Flash", "Display Controller", "Resolution", "Touch", "Frontlight",
     "RTC",    "Tilt Sensor (IMU)", "MAC Address",
 };
 
@@ -103,9 +101,7 @@ void AboutActivity::onEnter() {
   // profile and applyXteinkDisplayController() may have promoted the display
   // controller to the panel actually found on the bus.
   rowValues_[ITEM_DEVICE] = BoardConfig::ACTIVE.name;
-  rowValues_[ITEM_FIRMWARE] = tr(STR_CROSSNEXT);
-  rowValues_[ITEM_FIRMWARE] += " " CROSSPOINT_VERSION;
-  rowValues_[ITEM_WHATS_NEW] = "v" CROSSPOINT_VERSION " (Nhấn để xem)";
+  rowValues_[ITEM_FIRMWARE] = "HelloSticky OS 1.0.0";
   snprintf(buf, sizeof(buf), "%s rev %u", ESP.getChipModel(), static_cast<unsigned>(ESP.getChipRevision()));
   rowValues_[ITEM_CHIP] = buf;
   snprintf(buf, sizeof(buf), "%u MB", static_cast<unsigned>(ESP.getFlashChipSize() / (1024u * 1024u)));
@@ -142,16 +138,13 @@ void AboutActivity::buildScreen(UiScreen& screen) {
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   props.valueInset = 8;
   props.labelText = screen.theme().smallText;
+  props.labelText.bold = true;
   props.labelText.maxLines = 1;
   syncListViewport(screen, props);
   pixelui::list(screen, props);
 }
 
 void AboutActivity::activateIndex(int index) {
-  if (index == ITEM_WHATS_NEW || index == ITEM_FIRMWARE) {
-    if (auto act = makeUniqueNoThrow<WhatsNewActivity>(renderer, mappedInput)) {
-      activityManager.pushActivity(std::move(act));
-    }
-  }
+  (void)index;
 }
 

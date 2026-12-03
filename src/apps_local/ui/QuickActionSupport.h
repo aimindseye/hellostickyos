@@ -9,6 +9,8 @@
 namespace quickui {
 
 inline bool isShortcutSupported(Shortcut shortcut) {
+  if (shortcut == Shortcut::Services || shortcut == Shortcut::AppStore ||
+      shortcut == Shortcut::ReadLater || shortcut == Shortcut::Stats) return false;
   switch (shortcut) {
     case Shortcut::Light:
       return Frontlight.present();

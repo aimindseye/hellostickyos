@@ -210,11 +210,12 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model, Work& work) {
                          tr(STR_WORDLE_MAX_STREAK)};
   const uint32_t values[] = {record.played, record.played ? uint32_t(uint64_t(record.won) * 100 / record.played) : 0,
                              record.streak, record.maximum};
-  const int statY = main.y + tile + 20, statH = 104;
-  target.stroke(fui::makeRect(main.x, statY, main.width, statH), ink, pixelui::kBorder);
+  const int captionH = 2 * target.lineHeight(3);
+  const int statY = main.y + tile + 20, statH = 56 + captionH + 6;
+  dashboard::frame(screen, fui::makeRect(main.x, statY, main.width, statH));
   for (int n = 0; n < 4; ++n) {
     const auto box = fui::makeRect(main.x + n * main.width / 4, statY, main.width / 4, statH);
-    if (n) target.fill(fui::makeRect(box.x, box.y, 2, box.height), ink);
+    if (n) target.fill(fui::makeRect(box.x, box.y + 8, 1, box.height - 16), ink);
     std::snprintf(work.label, sizeof(work.label), n == 1 ? "%lu%%" : "%lu", static_cast<unsigned long>(values[n]));
     numerals::draw(target, fui::makeRect(box.x + 12, box.y + 12, box.width - 24, 38), work.label);
     char copy[64];
@@ -223,7 +224,7 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model, Work& work) {
     caption.font = 3;
     caption.align = fui::TextAlign::Center;
     caption.maxLines = 2;
-    target.text(fui::makeRect(box.x + 4, box.y + 56, box.width - 8, 42), copy, caption);
+    target.text(fui::makeRect(box.x + 4, box.y + 56, box.width - 8, captionH), copy, caption);
   }
   const auto right =
       wide ? fui::makeRect(main.right() + 16, body.y, body.right() - main.right() - 16, body.height) : body;

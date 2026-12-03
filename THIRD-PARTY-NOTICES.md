@@ -1,3 +1,10 @@
+<!-- hellostickyos-notices -->
+# HelloStickyOS third-party notices
+
+See [Credits and licensing](CREDITS.md) for the HelloStickyOS firmware lineage, artwork credits, and port licenses. The inherited CrossNext notices below preserve the original copyright and dependency attributions. Some entries describe upstream features or resources outside the HelloStickyOS launcher.
+
+---
+
 # Third-party notices
 
 CrossNext derives from CrossPlay and is distributed under MIT (see [LICENSE](LICENSE)). It also ships other people's work,

@@ -53,7 +53,8 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
   tokens.capsuleRadius = static_cast<uint8_t>(metrics.capsuleRadius);
   tokens.bodyText.bold = metrics.listTitleBold;
   if (chrome::lightHeader) {
-    tokens.bodyText.bold = tokens.smallText.bold = tokens.titleText.bold = false;
+    tokens.bodyText.bold = tokens.smallText.bold = false;
+    tokens.titleText.bold = true;
     tokens.titleText.font = fui::FONT_SLOT_BODY;
     tokens.headerUnderline = 0;
     tokens.listRow = cds::listRowStyles(true);

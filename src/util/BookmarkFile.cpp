@@ -14,7 +14,8 @@ bool BookmarkFile::load(const std::string& bookPath, std::vector<BookmarkEntry>&
   // serializer stay instantiated once, in PersistableStore.cpp.
   const std::string path = BookmarkUtil::getBookmarkPath(bookPath);
   JsonDocument doc;
-  if (!PersistableStoreBase::readDocFromFile(path.c_str(), doc)) {
+  if (!PersistableStoreBase::readDocFromFile(path.c_str(), doc) &&
+      !PersistableStoreBase::readDocFromFile((path + ".tmp").c_str(), doc)) {
     return false;
   }
 
@@ -73,5 +74,7 @@ bool BookmarkFile::save(const std::string& bookPath, const std::vector<BookmarkE
   // writeDocToFile ensures /.crosspoint; the bookmarks subdirectory is ours.
   Storage.mkdir(BookmarkUtil::getBookmarksDir().c_str());
   const std::string path = BookmarkUtil::getBookmarkPath(bookPath);
-  return PersistableStoreBase::writeDocToFile(path.c_str(), doc);
+  const auto temporary = path + ".tmp";
+  return PersistableStoreBase::writeDocToFile(temporary.c_str(), doc, true) &&
+         Storage.replaceFile(temporary.c_str(), path.c_str());
 }

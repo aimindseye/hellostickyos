@@ -1,5 +1,7 @@
 #include "XtcReaderChapterSelectionActivity.h"
 
+#include <BoardConfig.h>
+
 #include <GfxRenderer.h>
 #include <I18n.h>
 
@@ -9,6 +11,7 @@
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "hellosticky/stationery_shell.h"
 
 namespace fui = freeink::ui;
 
@@ -121,6 +124,10 @@ void XtcReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
 }
 
 void XtcReaderChapterSelectionActivity::drawChrome() {
+  if (BoardConfig::isSticky()) {
+    hellosticky::stationery::mappedCompactHeader(renderer, "Contents", "‹ Book");
+    return;
+  }
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
 

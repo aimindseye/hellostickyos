@@ -27,6 +27,8 @@ class ClipSelectionActivity final : public Activity {
   void setInitialSelection(const Clipping& clipping, uint16_t firstPage, uint16_t pageCount, uint32_t layoutSignature);
 
   void onEnter() override;
+  void setReaderTitle(std::string title) { readerTitle = std::move(title); }
+  bool drawsOwnStationeryFrame() const override { return !readerTitle.empty(); }
   void loop() override;
   void render(RenderLock&&) override;
   bool isReaderActivity() const override { return true; }
@@ -76,6 +78,7 @@ class ClipSelectionActivity final : public Activity {
   Rect handleRect(int index, bool start) const;
   Rect actionRect() const;
   int selectionActionCount() const;
+  std::string readerTitle;
   ClippingResult::Action selectionAction(int index) const;
   int selectionTop() const;
   int textOffset() const;

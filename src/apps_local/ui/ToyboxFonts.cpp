@@ -136,11 +136,8 @@ void verifyCutMetrics() {
 }
 
 menufont::Style interfaceFontStyle() {
-  const auto section = activityManager.currentInterfaceFontSection();
-  const auto item = activityManager.currentInterfaceFontItem();
-  return menufont::resolve(SETTINGS.menuFontStyle,
-                           section == menufont::Section::General ? 0 : SETTINGS.menuFontOverrides[int(section)],
-                           item < menufont::kItemCount ? SETTINGS.menuFontItemOverrides[item] : 0);
+  // HelloStickyOS: keep consistent Noto Sans across all menus, study apps, and games
+  return menufont::Style::NotoSans;
 }
 
 void syncInterfaceFonts(GfxRenderer& renderer) {

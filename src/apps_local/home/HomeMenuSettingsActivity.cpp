@@ -3,7 +3,6 @@
 #include <Memory.h>
 
 #include "../../OpdsServerStore.h"
-#include "../../activities/plugins/PluginCatalogActivity.h"
 #include "../../activities/util/KeyboardEntryActivity.h"
 #include "../Shelf.h"
 #include "../ui/ExtraIcons.h"
@@ -15,7 +14,7 @@ void HomeMenuSettingsActivity::onEnter() {
   app.on(ACTION_USER, &HomeMenuSettingsActivity::moveAction, this);
   draft = homemenu::config();
   plugins = SETTINGS.pluginsEnabled;
-  services = plugins || OPDS_STORE.hasServers();
+  services = false;
 }
 int HomeMenuSettingsActivity::menuRows() const {
   int count = homemenu::kBaseCount + 1;

@@ -183,6 +183,7 @@ class WifiSelectionActivity final : public Activity, private UiAppHost {
   void onEnter() override;
   void onExit() override;
   void loop() override;
+  bool drawsOwnStationeryFrame() const override;
   void render(RenderLock&&) override;
   bool preventAutoSleep() override { return true; }
 };

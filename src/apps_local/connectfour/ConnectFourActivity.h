@@ -19,6 +19,7 @@ class ConnectFourActivity final : public Activity {
   void onEnter() override;
 
   void loop() override;
+  bool drawsOwnStationeryFrame() const override;
   void render(RenderLock&&) override;
 
  private:

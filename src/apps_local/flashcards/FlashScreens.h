@@ -10,7 +10,7 @@ namespace flashui {
 namespace fui = freeink::ui;
 inline constexpr fui::ActionId OpenDeck = 201, History = 202, Help = 203, Page = 204, Back = 205, Cards = 206,
                                OpenSession = 207, Filter = 208, Month = 209, ViewSession = 210, OpenCard = 211,
-                               Rate = 212, Reveal = 213, Settings = 214;
+                               Rate = 212, Reveal = 213, Settings = 214, Home = 215, Tab = 216, Done = 217, Undo = 218;
 struct DeckRow {
   const char* name = "";
   int total = 0, due = 0, fresh = 0;
@@ -20,9 +20,10 @@ struct LibraryModel {
   const DeckRow* rows = nullptr;
   int count = 0, totalDecks = 0, today = 0, page = 0, pages = 1;
   bool error = false;
+  const char* folder = "/sd/decks";
 };
 inline constexpr int kMaxLibraryRows = 8;
-int libraryCapacity(const fui::DeviceContext&);
+int libraryCapacity(const fui::DeviceContext&, bool stationery = false);
 struct HistoryRow {
   const char* deck = "";
   const char* date = "";
@@ -54,6 +55,11 @@ struct ImportModel {
   uint32_t cards = 0, skipped = 0, elapsedMs = 0, tick = 0;
 };
 void header(toybox::Screen&, const char* title);
+fui::Rect stickyBody(const fui::DeviceContext&);
+void stickyHeader(toybox::Screen&, bool hasBack);
+void stickyLibrary(toybox::Screen&, const LibraryModel&, bool today, bool inFolder);
+void stickyDeck(toybox::Screen&, const studyui::DeckModel&);
+void stickyComplete(toybox::Screen&, const SessionModel&, bool canUndo);
 void importing(toybox::Screen&, const ImportModel&);
 void library(toybox::Screen&, const LibraryModel&);
 void deck(toybox::Screen&, const studyui::DeckModel&);

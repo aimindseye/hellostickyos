@@ -36,11 +36,11 @@ inline constexpr const char* MEMORY[] = {"mp_w0", "mp_w1", "mp_w2", "mp_b0", "mp
 
 // Removed, not zeroed, so a cleared record reads exactly like a new device's.
 template <size_t N>
-inline void clear(Preferences& p, const char* const (&keys)[N]) {
+inline void clear(ToyboxSdPreferences& p, const char* const (&keys)[N]) {
   for (size_t i = 0; i < N; i++) p.remove(keys[i]);
 }
 
-inline void clearAll(Preferences& p) {
+inline void clearAll(ToyboxSdPreferences& p) {
   clear(p, COIN);
   clear(p, WORDLE);
   clear(p, MINES);

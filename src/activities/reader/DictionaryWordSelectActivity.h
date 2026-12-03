@@ -21,7 +21,7 @@ class DictionaryWordSelectActivity final : public Activity {
                                         std::unique_ptr<Page> page, int marginLeft, int marginTop,
                                         std::string lookupText = {}, std::unique_ptr<vocabulary::Context> source = {},
                                         std::string sourceLanguage = {}, bool captureRequested = false,
-                                        bool translate = false, const char* dictionary = nullptr)
+                                        bool translate = false, const char* dictionary = nullptr, std::string readerTitle = {})
       : Activity("DictionaryWordSelect", renderer, mappedInput),
         page(std::move(page)),
         marginLeft(marginLeft),
@@ -31,10 +31,11 @@ class DictionaryWordSelectActivity final : public Activity {
         sourceLanguage(std::move(sourceLanguage)),
         captureRequested(captureRequested),
         translate(translate),
-        dictionaryOverride(dictionary != nullptr) {
+        dictionaryOverride(dictionary != nullptr), readerTitle(std::move(readerTitle)) {
     if (dictionary) std::snprintf(dictionaryName, sizeof(dictionaryName), "%s", dictionary);
   }
 
+  bool drawsOwnStationeryFrame() const override { return !readerTitle.empty(); }
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;
@@ -56,6 +57,7 @@ class DictionaryWordSelectActivity final : public Activity {
   const bool translate;
   const bool dictionaryOverride;
   char dictionaryName[32]{};
+  std::string readerTitle;
   bool lookupPending = false;
   Dictionary dict;
   bool dictOpenAttempted = false;

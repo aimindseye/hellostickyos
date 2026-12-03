@@ -1,4 +1,5 @@
 #include "HomeActivity.h"
+#include "hellosticky/sd_paths.h"
 #include "../../apps_local/library/LibraryPreferences.h"
 #include "../../util/LibrarySync.h"
 
@@ -8,6 +9,7 @@
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalDisplay.h>
+#include <HalPowerManager.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <LibraryBuilder.h>
@@ -19,6 +21,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <ctime>
 #include <vector>
 
 #include "../../apps_local/Shelf.h"  // fork-local seam
@@ -35,20 +38,23 @@
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "RecentBooksStore.h"
-#include "activities/plugins/PluginCatalogActivity.h"  // anyPluginInstalled()
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/settings/WhatsNewActivity.h"
-#include "apps_local/appstore/AppStoreActivity.h"
 #include "apps_local/home/CoverLoadingNotice.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "hellosticky/hk_home_bento.h"
+#include "hellosticky/games_lock.h"
+#include "hellosticky/study_gate.h"
+#include "hellosticky/hk_screens.h"
+#include "hellosticky/hk_study_tutor.h"
 #include "util/BookCacheUtils.h"
 #include "util/BookProgress.h"
 
 namespace {
 homeui::ShelfCatalogCache shelfCatalog;
 bool availableRecent(const RecentBook& book) {
-  if (content::hiddenContent(book.path)) return false;
+  if (!hellosticky::sd::isBookPath(book.path) || content::hiddenContent(book.path)) return false;
   if (shelfCatalog.matches(library::libraryContentRevision(), homecover::sceneRevision(),
                            SETTINGS.libraryUseMetadata != 0, 0) &&
       shelfCatalog.contains(book.path))
@@ -59,6 +65,7 @@ bool availableRecent(const RecentBook& book) {
     shelfCatalog.rememberPresent(library::clixPathHash(book.path.c_str(), book.path.size()), book.path);
   return present;
 }
+
 }  // namespace
 
 int HomeActivity::getMenuItemCount() const {
@@ -94,7 +101,7 @@ void HomeActivity::loadRecentBooks(int maxBooks) {
           uint16_t ordinal = index.ordinalForRow(library::SortOrder::RecentDesc, row);
           if (ordinal == 0xFFFF || !index.readRecord(ordinal, record)) break;
           std::string path;
-          if (!index.readPath(record, path)) continue;
+          if (!index.readPath(record, path) || !hellosticky::sd::isBookPath(path)) continue;
           if (!libraryui::acceptsFormat(path, SETTINGS.libraryFileTypes)) continue;
           RecentBook book;
           book.path = std::move(path);
@@ -394,69 +401,30 @@ void HomeActivity::onEnter() {
   libraryWarmArtRevision = homecover::sceneRevision();
   libraryWarmOrientation = static_cast<uint8_t>(renderer.getOrientation());
   configureLibraryWarmup();
-  setEdgeBackEnabled(SETTINGS.homeLayout == CrossPointSettings::HOME_FRAMED);
+  setEdgeBackEnabled(false);
   homemenu::Store::instance().load();
 
-  hasOpdsServers = OPDS_STORE.hasServers();
-  hasPlugins = anyPluginInstalled();  // FORK: Plugin Hub (v1.4.11)
+  hasOpdsServers = false;
+  hasPlugins = false;
 
-  if ((SETTINGS.homeLayout == CrossPointSettings::HOME_FRAMED ||
-       SETTINGS.homeLayout == CrossPointSettings::HOME_LICORICE) &&
-      UITheme::getInstance().hasCoverGridHome()) {
-    // Screen-lifetime interaction tables and component properties exceed the stack budget.
-    coverGridUi = makeUniqueNoThrow<CoverGridHomeUi>(renderer);
-    if (!coverGridUi) LOG_ERR("HOME", "OOM: cover grid UI; using standard home");
-  }
+  coverGridUi.reset();
   dashboard.begin();
-  if (coverGridUi) coverGridUi->begin(recentBooks, hasLibrarySlot(), false, hasPlugins);
   shelf::autostartFromEnv(renderer, mappedInput);
-  if (SETTINGS.homeCoverNotice(SETTINGS.homeLayout))
-    entryPhase = EntryPhase::Shell;
-  else {
-    initializeContent();
-    entryPhase = EntryPhase::Painting;
-  }
+  initializeContent();
+  entryPhase = EntryPhase::Ready;
   requestUpdate();
 }
 
 void HomeActivity::initializeContent() {
-  loadRecentBooks(coverGridUi && SETTINGS.homeLayout != CrossPointSettings::HOME_LICORICE ? CoverGridHomeUi::MAX_BOOKS
-                                                                                          : 1);
+  loadRecentBooks(1);
   hasContinueReading = !recentBooks.empty();
-  if (coverGridUi) {
-    if (SETTINGS.homeLayout == CrossPointSettings::HOME_LICORICE)
-      loadShelfPage();
-    else
-      fillCoverGridFromLibrary();
-    resolveGridCoverPaths();
-    coverGridUi->begin(recentBooks, hasLibrarySlot(), hasContinueReading, hasPlugins);
-    coverGridUi->setPage(shelfPage, shelfPages);
-  }
+  selectorIndex = hellosticky::bento::kItemHero;
 
-  const auto base = displayBookCount();
-  selectorIndex =
-      initialMenuItem == HomeMenuItem::NONE ? base : base + menuItemToIndex(initialMenuItem, hasLibrarySlot());
-
-  // fork-local seam: goHome() restores the selection by matching the departing
-  // activity's name against HomeMenuItem, which cannot know about shelf rows,
-  // so leaving GAMES would otherwise drop the cursor on Browse Files. Only when
-  // the shelf was what we came back from: see shelf::takeHomeReturn().
   if (shelf::takeHomeReturn()) {
     if (const int shelfRow = shelf::lastFolderOnHome(); shelfRow >= 0) {
-      selectorIndex =
-          base + menuItemToIndex(shelfRow == 0 ? HomeMenuItem::GAMES : HomeMenuItem::APPS, hasLibrarySlot());
+      selectorIndex = (shelfRow == 0) ? hellosticky::bento::kItemGames : hellosticky::bento::kItemRead;
     }
   }
-
-  // FORK: the Licorice shelf always opens on its first book.
-  if (SETTINGS.homeLayout == CrossPointSettings::HOME_LICORICE) selectorIndex = 0;
-
-  // fork-local seam: boot straight into a named app when the environment asks
-  // for one (the site's installer preview, CROSSPLAY_AUTOSTART=chess ./bin/sim).
-  // Fires once per process; on hardware getenv finds nothing and this is free.
-  // Only main-loop entry may route the simulator autostart.
-
-  // Trigger first update
   requestUpdate();
 }
 
@@ -469,7 +437,7 @@ void HomeActivity::reloadHomeBooks() {
   homecover::invalidateScenes();
   const int previous = selectorIndex;
   initializeContent();
-  const int total = getMenuItemCount();
+  const int total = hellosticky::bento::kItemCount;
   selectorIndex = total > 0 ? std::min(previous, total - 1) : 0;
 }
 
@@ -523,38 +491,14 @@ void HomeActivity::freeCoverBuffer() {
 
 void HomeActivity::loop() {
   if (entryPhase != EntryPhase::Ready) {
-    if (entryPhase == EntryPhase::Preparing) activityManager.requestIdleWork(*this);
+    entryPhase = EntryPhase::Ready;
+    requestUpdate();
     return;
   }
-  int warmX = 0, warmY = 0;
-  bool warmInput = mappedInput.wasSwipe() != MappedInputManager::SwipeDir::None ||
-                   mappedInput.wasScreenTapped(warmX, warmY) || mappedInput.wasScreenTouchPressed(warmX, warmY) ||
-                   mappedInput.isScreenTouchHeld(warmX, warmY) || mappedInput.wasScreenTouchReleased();
-  for (const auto key :
-       {MappedInputManager::Button::Back, MappedInputManager::Button::Confirm, MappedInputManager::Button::NavNext,
-        MappedInputManager::Button::NavPrevious, MappedInputManager::Button::Left, MappedInputManager::Button::Right})
-    warmInput |= mappedInput.isPressed(key) || mappedInput.wasPressed(key) || mappedInput.wasReleased(key);
-  if (warmInput) {
-    libraryWarmInterrupted = true;
-    libraryWarmInputAt = millis();
-  }
-  // FORK: first Home after a version change: What's New stacks over Home and pops
-  // back here, ahead of the module-update prompt below (next loop).
+
   if (WhatsNewActivity::takeBootPending()) {
     if (auto whatsNew = makeUniqueNoThrow<WhatsNewActivity>(renderer, mappedInput)) {
       startActivityForResult(std::move(whatsNew), [this](const ActivityResult&) { requestUpdate(); });
-      return;
-    }
-  }
-  // First visit to Home after a firmware update: native-module apps on the card
-  // were built for the old firmware. Offer to fetch the matching builds once
-  // per firmware build (AppStoreActivity::takeBootPrompt remembers the answer).
-  static bool moduleUpdateChecked = false;
-  if (!moduleUpdateChecked) {
-    moduleUpdateChecked = true;
-    if (AppStoreActivity::takeBootPrompt()) {
-      startActivityForResult(AppStoreActivity::createUpdater(renderer, mappedInput, false),
-                             [this](const ActivityResult&) { requestUpdate(); });
       return;
     }
   }
@@ -563,243 +507,92 @@ void HomeActivity::loop() {
     return;
   }
 
-  const int options =
-      SETTINGS.homeLayout == CrossPointSettings::HOME_BOOX ? homeui::kPiccoActions : homemenu::count(hasLibrarySlot());
-  const auto move = [this, options](int direction) {
-    if (!menuInput.move(direction, options)) LOG_ERR("HOME", "Menu input queue full");
-  };
-  buttonNavigator.onNextPress([&move] { move(1); });
-  buttonNavigator.onPreviousPress([&move] { move(-1); });
-  if (mappedInput.wasLongPressed(MappedInputManager::Button::Confirm, 1000)) {
-    if (selectorIndex >= 0 && selectorIndex < displayBookCount() && !recentBooks.empty()) {
-      menuInput.clear();
-      showBookOptions(recentBooks[selectorIndex]);
-      return;
-    }
-  }
-  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) &&
-      !menuInput.push({homeui::MenuInput::Kind::Confirm}))
-    LOG_ERR("HOME", "Menu confirm queue full");
-  if (mappedInput.wasReleased(MappedInputManager::Button::Back) && !menuInput.push({homeui::MenuInput::Kind::Resume}))
-    LOG_ERR("HOME", "Menu resume queue full");
-
-  // Keep this input frame until the cancelled idle job releases the renderer.
-  RenderLock lock(warmInput ? RenderLock::Mode::Blocking : RenderLock::Mode::Try);
-  if (!lock.ownsLock()) return;
-  if (warmInput) libraryWarmup.cancel();
-  if (!libraryWarmup.enabled()) libraryWarmIndex = 9;
-  if (libraryWarmRevision != library::libraryContentRevision() ||
-      libraryWarmArtRevision != homecover::sceneRevision() ||
-      libraryWarmOrientation != static_cast<uint8_t>(renderer.getOrientation()) ||
-      libraryWarmMediaRevision != Storage.mediaRevision()) {
-    libraryWarmup.cancel();
-    libraryWarmIndex = 0;
-    shelfNativeIndex = 0;
-    libraryWarmMediaRevision = Storage.mediaRevision();
-    libraryWarmRevision = library::libraryContentRevision();
-    libraryWarmArtRevision = homecover::sceneRevision();
-    libraryWarmOrientation = static_cast<uint8_t>(renderer.getOrientation());
-    configureLibraryWarmup();
-  }
-  const bool shelfWork = coverGridUi && (recentsLoading || nativeShelfPending());
-  if (!warmInput && (shelfWork || (libraryWarmIndex < 9 && libraryWarmup.enabled())) &&
-      millis() - libraryWarmInputAt >= 180) {
-    libraryWarmInterrupted = false;
-    activityManager.requestIdleWork(*this);
-  }
-  if (coverGridUi && SETTINGS.homeLayout == CrossPointSettings::HOME_LICORICE &&
-      shelfPageSize != (renderer.getScreenWidth() > renderer.getScreenHeight() ? 3 : 6)) {
-    loadShelfPage();
-    resolveGridCoverPaths();
-    coverGridUi->begin(recentBooks, hasLibrarySlot(), hasContinueReading, hasPlugins);
-    coverGridUi->setPage(shelfPage, shelfPages);
-    recentsLoaded = recentsLoading = false;
-    gridPreparationIndex = shelfNativeIndex = 0;
-    requestUpdate();
-    return;
-  }
-  const int menuCount = getMenuItemCount();
-  if (dashboard.pollDate()) {
-    dashboardDirty = true;
-    requestUpdate();
-  }
-
-  auto activateSelection = [this] {
-    if (selectorIndex < displayBookCount()) {
-      onSelectBook(recentBooks[selectorIndex].path);
-      return;
-    }
-    const int menuIndex = selectorIndex - displayBookCount();
-    const auto id = homemenu::at(homemenu::config(), menuIndex, hasLibrarySlot());
-    if (SETTINGS.homeLayout != CrossPointSettings::HOME_BOOX && homemenu::isShortcut(id)) {
-      homemenu::launchShortcut(id, renderer, mappedInput);
-      return;
-    }
-    switch (indexToMenuItem(menuIndex, hasLibrarySlot())) {
-      case HomeMenuItem::FILE_BROWSER:
-        onFileBrowserOpen();
+  auto activateBentoItem = [this](int item) {
+    switch (item) {
+      case hellosticky::bento::kItemHero:
+        if (!recentBooks.empty() && hellosticky::sd::isBookPath(recentBooks[0].path)) {
+          onSelectBook(recentBooks[0].path);
+        } else {
+          onLibraryOpen();
+        }
         break;
-      case HomeMenuItem::READ_LATER:
-        activityManager.goToReadLater();
-        break;
-      case HomeMenuItem::LIBRARY:
+      case hellosticky::bento::kItemRead:
         onLibraryOpen();
         break;
-      case HomeMenuItem::OPDS_BROWSER:  // the library slot
-        hasPlugins ? onPluginsOpen() : onOpdsBrowserOpen();
+      case hellosticky::bento::kItemStudy:
+        shelf::openUtility("FLASHCARDS", renderer, mappedInput);
         break;
-      case HomeMenuItem::FILE_TRANSFER:
-        onFileTransferOpen();
+      case hellosticky::bento::kItemTutor:
+        shelf::openUtility("GRADE 6 TUTOR", renderer, mappedInput);
         break;
-      case HomeMenuItem::SETTINGS_MENU:
-        onSettingsOpen();
+      case hellosticky::bento::kItemVoice:
+        shelf::openUtility("VOICE STUDIO", renderer, mappedInput);
         break;
-      case HomeMenuItem::READING_STATS: {
-        auto activity = makeUniqueNoThrow<ReadingStatsActivity>(renderer, mappedInput);
-        if (activity)
-          activityManager.replaceActivity(std::move(activity));
-        else
-          LOG_ERR("HOME", "OOM: reading statistics");
+      case hellosticky::bento::kItemPet:
+        shelf::openUtility("PET", renderer, mappedInput);
         break;
-      }
-      case HomeMenuItem::GAMES:
+      case hellosticky::bento::kItemParentSetup:
+        activityManager.goToSettings();
+        break;
+      case hellosticky::bento::kItemGames:
         shelf::openFolder(0, renderer, mappedInput);
         break;
-      case HomeMenuItem::APPS:
-        shelf::openFolder(1, renderer, mappedInput);
+      default:
         break;
-      case HomeMenuItem::NONE: {
-        break;
-      }
     }
   };
 
-  const int previousSelection = selectorIndex;
-  const bool previousCursorVisible = menuCursorVisible;
-  homeui::MenuInput::Event event;
-  while (menuInput.pop(event)) {
-    switch (event.kind) {
-      case homeui::MenuInput::Kind::Move:
-        selectorIndex = homeui::MenuInput::selection(
-            SETTINGS.homeLayout == CrossPointSettings::HOME_BOOX && !menuCursorVisible ? displayBookCount()
-                                                                                       : selectorIndex,
-            displayBookCount(), options,
-            SETTINGS.homeLayout == CrossPointSettings::HOME_BOOX && !menuCursorVisible
-                ? (event.steps > 0 ? event.steps - 1 : event.steps)
-                : event.steps);
-        menuCursorVisible = true;
-        if (coverGridUi && SETTINGS.homeLayout == CrossPointSettings::HOME_LICORICE) coverGridUi->showDrawer();
-        break;
-      case homeui::MenuInput::Kind::Confirm:
-        if (SETTINGS.homeLayout == CrossPointSettings::HOME_BOOX && !menuCursorVisible) {
-          menuCursorVisible = true;
-          selectorIndex = displayBookCount();
-          requestUpdate();
-          break;
-        }
-        menuInput.clear();
-        if (coverGridUi && SETTINGS.homeLayout == CrossPointSettings::HOME_LICORICE && !coverGridUi->isDrawerOpen()) {
-          return;
-        }
-        activateSelection();
-        return;
-      case homeui::MenuInput::Kind::Resume:
-        if (coverGridUi && SETTINGS.homeLayout == CrossPointSettings::HOME_LICORICE && coverGridUi->closeDrawer()) {
-          requestUpdate();
-          return;
-        }
-        if (hasContinueReading && !recentBooks.empty()) {
-          menuInput.clear();
-          onSelectBook(recentBooks[0].path);
-          return;
-        }
-        break;
+  // Touchscreen tap support on Hero Card & 6 Bento Tiles
+  int tapX = 0, tapY = 0;
+  if (mappedInput.wasScreenTapped(tapX, tapY)) {
+    const auto layout = hellosticky::bento::computeLayout(renderer.getScreenWidth(), renderer.getScreenHeight());
+    if (layout.questPill.contains(tapX, tapY)) {
+      activityManager.pushActivity(std::make_unique<hellosticky::QuestStatusActivity>(renderer, mappedInput));
+      return;
+    }
+    const int hit = hellosticky::bento::hitTest(layout, tapX, tapY);
+    if (hit >= 0) {
+      selectorIndex = hit;
+      activateBentoItem(hit);
+      return;
     }
   }
-  if (previousSelection != selectorIndex ||
-      (SETTINGS.homeLayout == CrossPointSettings::HOME_BOOX && previousCursorVisible != menuCursorVisible))
+
+  // Long press Confirm on Hero Card opens Book Options when a book is open
+  if (mappedInput.wasLongPressed(MappedInputManager::Button::Confirm, 1000)) {
+    if (selectorIndex == hellosticky::bento::kItemHero && !recentBooks.empty()) {
+      showBookOptions(recentBooks[0]);
+      return;
+    }
+  }
+
+  // Physical button navigation
+  int moveDir = 0;
+  buttonNavigator.onNextPress([&moveDir] { moveDir = 1; });
+  buttonNavigator.onPreviousPress([&moveDir] { moveDir = -1; });
+  if (mappedInput.wasReleased(MappedInputManager::Button::Right)) moveDir = 1;
+  if (mappedInput.wasReleased(MappedInputManager::Button::Left)) moveDir = -1;
+
+  if (moveDir != 0) {
+    selectorIndex = (selectorIndex + moveDir + hellosticky::bento::kItemCount) % hellosticky::bento::kItemCount;
     requestUpdate();
-
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    selectorIndex = homeui::MenuInput::selection(selectorIndex, displayBookCount(), options,
-                                                 swipe == MappedInputManager::SwipeDir::Up ? 1 : -1);
-    if (selectorIndex != previousSelection) requestUpdate();
     return;
   }
 
-  if (coverGridUi) {
-    bool isLongPress = false;
-    const int touched = coverGridUi->selectedAction(mappedInput, &isLongPress);
-    if (isLongPress && touched >= 0 && touched < displayBookCount() && !recentBooks.empty()) {
-      showBookOptions(recentBooks[touched]);
+  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    activateBentoItem(selectorIndex);
+    return;
+  }
+
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+    if (hasContinueReading && !recentBooks.empty()) {
+      onSelectBook(recentBooks[0].path);
       return;
     }
-    if (SETTINGS.homeLayout == CrossPointSettings::HOME_LICORICE) {
-      const int direction = swipe == MappedInputManager::SwipeDir::Left || touched == CoverGridHomeUi::PAGE_NEXT ? 1
-                            : swipe == MappedInputManager::SwipeDir::Right || touched == CoverGridHomeUi::PAGE_PREVIOUS
-                                ? -1
-                                : 0;
-      if (direction && shelfPage + direction >= 0 && shelfPage + direction < shelfPages) {
-        shelfPage += direction;
-        loadShelfPage();
-        resolveGridCoverPaths();
-        coverGridUi->begin(recentBooks, hasLibrarySlot(), hasContinueReading, hasPlugins);
-        coverGridUi->setPage(shelfPage, shelfPages);
-        recentsLoaded = recentsLoading = false;
-        gridPreparationIndex = shelfNativeIndex = 0;
-        requestUpdate();
-        return;
-      }
-      if (touched == CoverGridHomeUi::MENU_TOGGLE) {
-        requestUpdate();
-        return;
-      }
-    }
-
-    if (touched >= 0 && touched < menuCount) {
-      selectorIndex = touched;
-      activateSelection();
-      return;
-    }
-    return;
   }
 
-  const bool carouselNext = swipe == MappedInputManager::SwipeDir::Left;
-  const bool carouselPrevious = swipe == MappedInputManager::SwipeDir::Right;
-  bool isLongPress = false;
-  const int touched = carouselNext       ? homeui::kNextBook
-                      : carouselPrevious ? homeui::kPreviousBook
-                                         : dashboard.selectedAction(mappedInput, &isLongPress);
-  if (isLongPress && touched == 0 && !recentBooks.empty()) {
-    showBookOptions(recentBooks[0]);
-    return;
-  }
-  const int picco = homeui::piccoIndex(static_cast<homeui::QuickAction>(touched));
-  if (SETTINGS.homeLayout == CrossPointSettings::HOME_BOOX && picco >= 0) {
-    selectorIndex = displayBookCount() + picco;
-    activateSelection();
-    return;
-  }
-  if (touched == homeui::kPreviousBook || touched == homeui::kNextBook) {
-    const int next =
-        recentBookCount > 1
-            ? (recentBookIndex + (touched == homeui::kNextBook ? 1 : recentBookCount - 1)) % recentBookCount
-            : -1;
-    if (next >= 0 && next < recentBookCount) {
-      recentBookIndex = next;
-      recentBooks[0] = RECENT_BOOKS.getBooks()[recentSourceIndices[next]];
-      freeCoverBuffer();
-      recentsLoaded = false;
-      dashboardDirty = true;
-      requestUpdate();
-    }
-    return;
-  }
-  if (touched >= 0 && touched < menuCount) {
-    selectorIndex = touched;
-    activateSelection();
-    return;
+  if (dashboard.pollDate()) {
+    requestUpdate();
   }
 }
 
@@ -934,131 +727,20 @@ void HomeActivity::runIdleWork() {
 
 void HomeActivity::render(RenderLock&&) {
   if (entryPhase == EntryPhase::Blocking) return;
-  // FORK: the book menu (long-press, v1.4.7) draws over Home.
   if (optionPopup.isActive()) {
     optionPopup.render(renderer);
     renderer.displayBuffer();
     return;
   }
-  if (entryPhase == EntryPhase::Shell || entryPhase == EntryPhase::Preparing) {
-    renderer.clearScreen();
-    if (coverGridUi) {
-      coverGridUi->setLoadingShell(true);
-      UITheme::getInstance().drawCoverGridHome(*coverGridUi);
-      coverGridUi->setLoadingShell(false);
-    } else {
-      dashboard.draw(nullptr, hasLibrarySlot(), hasPlugins, -1, 0, 0, nullptr, true);
-      dashboard.paintPlaceholders();
-    }
-    auto target = toybox::makeTarget(renderer);
-    const auto noticeArea = homeui::coverLoadingNoticeArea(
-        target.deviceContext().safeRect(), coverGridUi ? coverGridUi->coverArea(0) : dashboard.geometry().cover,
-        SETTINGS.homeLayout == CrossPointSettings::HOME_FRAMED);
-    libraryui::loadingNotice(target, noticeArea, tr(STR_LIBRARY_LOADING_COVERS));
-    renderer.displayBuffer(cleanInitialRefresh ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
-    firstRenderDone = true;
-    entryPhase = EntryPhase::Preparing;
-    return;
-  }
-  libraryWarmup.cancel();
-  // Another activity/popup may have used the single framebuffer while Home was stacked.
-  if (!coverGridUi && firstRenderDone && !dashboardDirty && lastHomePaint == paintclock::counter() &&
-      dashboard.canRepaintSelection(paintedSelection())) {
-    if (dashboard.repaintSelection(paintedSelection())) {
-      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-      lastHomePaint = paintclock::counter();
-    }
-    return;
-  }
+
   renderer.clearScreen();
-  if (coverGridUi) {
-    coverGridUi->prepareGeometry();
-    if (coverGridUi->takeThumbHeightChanged()) {
-      recentsLoaded = recentsLoading = false;
-      gridPreparationIndex = shelfNativeIndex = 0;
-    }
-    if (!SETTINGS.homeCoverNotice(SETTINGS.homeLayout) && !recentsLoaded) {
-      for (auto& book : recentBooks) prepareGridCover(book, coverGridUi->thumbHeightFor());
-      coverGridUi->refreshCoverPaths();
-      recentsLoaded = true;
-      recentsLoading = false;
-      gridPreparationIndex = recentBooks.size();
-    }
-    coverGridUi->setSelection(selectorIndex);
-    coverGridUi->setCoverLoading(!recentsLoaded && SETTINGS.homeCoverNotice(SETTINGS.homeLayout));
-    UITheme::getInstance().drawCoverGridHome(*coverGridUi);
-    if (coverGridUi->coversReady()) {
-      recentsLoaded = true;
-      recentsLoading = false;
-    }
-    if (!recentsLoaded && !recentsLoading) {
-      recentsLoading = true;
-      gridPreparationIndex = 0;
-    }
-    // Physical navigation walks only the menu tabs; covers remain touch targets.
-    const auto labels = mappedInput.mapLabels(hasContinueReading ? tr(STR_RESUME) : "", tr(STR_SELECT),
-                                              tr(STR_DIR_LEFT), tr(STR_DIR_RIGHT));
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-    renderer.displayBuffer(cleanInitialRefresh && !firstRenderDone ? HalDisplay::HALF_REFRESH
-                                                                   : HalDisplay::FAST_REFRESH);
-    firstRenderDone = true;
-    entryPhase = EntryPhase::Ready;
-    return;
-  }
-  const RecentBook* book = recentBooks.empty() ? nullptr : &recentBooks.front();
-  const RecentBook* sides[4]{};
-  static constexpr int offsets[] = {-2, -1, 1, 2};
-  for (int n = 0; n < 4; ++n) {
-    if (recentBookCount <= 1 || n == 0 || n == 3) continue;
-    const int at = (recentBookIndex + offsets[n] + recentBookCount) % recentBookCount;
-    sides[n] = &RECENT_BOOKS.getBooks()[recentSourceIndices[at]];
-  }
-  const bool geometryChanged =
-      dashboard.draw(book, hasLibrarySlot(), hasPlugins, paintedSelection(), recentBookIndex, recentBookCount, sides);
-  if (geometryChanged) {
-    freeCoverBuffer();
-    recentsLoaded = false;
-  }
-  bool coverPainted = false;
-  if (book && !recentsLoaded && !recentsLoading && dashboard.restoreCover(*book)) {
-    coverPainted = true;
-    recentsLoaded = true;
-  }
-  if (!recentsLoaded && !recentsLoading) {
-    // The loading popup overlays this frame, including cached art or book placeholders.
-    if (book) {
-      dashboard.paintCover(*book);
-      coverPainted = true;
-    }
-    bool changed = loadRecentCovers(dashboard.geometry().cover.height);
-    if (SETTINGS.homeLayout != CrossPointSettings::HOME_FRAMED) {
-      bool loading = false;
-      Rect popup;
-      for (int n = 0; n < 4; ++n)
-        if (sides[n]) {
-          RecentBook side = *sides[n];
-          loadGridCover(side, dashboard.geometry().sides[n].height, loading, popup);
-        }
-      changed |= loading;
-    }
-    if (changed) homecover::invalidateScenes();
-    coverPainted = false;
-    coverBufferStored = false;
-    renderer.clearScreen();
-    dashboard.draw(book, hasLibrarySlot(), hasPlugins, paintedSelection(), recentBookIndex, recentBookCount, sides);
-  }
-  const auto& cover = dashboard.geometry().cover;
-  const auto& cache = dashboard.geometry().coverRegion;
-  coverRectX = cache.x;
-  coverRectY = cache.y;
-  coverRectW = cache.width;
-  coverRectH = cache.height;
-  if (book && (coverPainted || !(coverBufferStored && restoreCoverBuffer()))) {
-    if (!coverPainted) dashboard.paintCover(*book);
-    coverBufferStored = storeCoverBuffer();
-  }
-  dashboard.finishCover();
-  renderer.displayBuffer(cleanInitialRefresh && !firstRenderDone ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
+  const bool hasBook = !recentBooks.empty();
+  const std::string title = hasBook ? recentBooks[0].title : "";
+  const std::string author = hasBook ? recentBooks[0].author : "";
+  hellosticky::bento::renderHome(renderer, selectorIndex, title, author, hasBook);
+
+  renderer.displayBuffer(cleanInitialRefresh && !firstRenderDone ? HalDisplay::HALF_REFRESH
+                                                                 : HalDisplay::FAST_REFRESH);
   firstRenderDone = true;
   dashboardDirty = false;
   lastHomePaint = paintclock::counter();

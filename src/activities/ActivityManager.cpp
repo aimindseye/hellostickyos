@@ -1,5 +1,4 @@
 #include "ActivityManager.h"
-#include "apps_local/readlater/ReadLaterActivity.h"
 
 #include <BlePageTurner.h>
 #include <BoardConfig.h>
@@ -22,20 +21,21 @@
 #include "apps_local/ui/ToyboxFonts.h"
 #include "boot_sleep/BootActivity.h"
 #include "boot_sleep/SleepActivity.h"
-#include "browser/OpdsBookBrowserActivity.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UITheme.h"
+#include "hellosticky/sd_paths.h"
+#include "hellosticky/stationery_frame.h"
 #include "home/CrashActivity.h"
 #include "home/FileBrowserActivity.h"
 #include "home/HomeActivity.h"
 #include "library/LibraryListActivity.h"
+#include "library/StickyLibraryActivity.h"
 #include "network/CrossPointWebServerActivity.h"
 #include "network/UsbDriveActivity.h"
-#include "plugins/PluginCatalogActivity.h"
 #include "reader/ReaderActivity.h"
 #include "util/ScreenshotUtil.h"
 #include "reader/RemoteTurnGate.h"
-#include "settings/OpdsServerListActivity.h"
+#include "settings/ParentSetupActivity.h"
 #include "settings/SettingsActivity.h"
 #include "util/BmpViewerActivity.h"
 #include "util/FrontlightPanelActivity.h"
@@ -159,6 +159,13 @@ void ActivityManager::renderTaskLoop() {
       // Night mode is a global output polarity applied to every activity.
       // The sleep screen forces normal polarity itself (SleepActivity).
       display.setInverted(SETTINGS.screenInverted != 0);
+      // The default book margin can expose glyphs in the last pixel of the
+      // frame gutter. Keep the reader's selected margins and page layout.
+      const bool tightBookMargin =
+          currentActivity->isReaderActivity() && SETTINGS.screenMargin < hellosticky::stationery::frameGutter;
+      renderer.setFrameDecoration(currentActivity->drawsOwnStationeryFrame() ? nullptr
+                                  : tightBookMargin ? hellosticky::stationery::drawReadingFrame
+                                                    : hellosticky::stationery::drawFrame);
       // Stamp what a tap on the play surface will mean in the frame about to
       // be built, before render() blocks in displayBuffer(). Taken here rather
       // than inside each render() so a new screen cannot forget it; a no-op
@@ -258,7 +265,8 @@ void ActivityManager::loop() {
 
     // Reading reserves the bottom edge for format-aware text/page settings.
     // Resolve it before the global Home gesture on boards without a Home key.
-    if ((currentActivity->isReaderActivity() || mappedInput.wasReaderTextSettingsGesture()) &&
+    if (!BoardConfig::isSticky() &&
+        (currentActivity->isReaderActivity() || mappedInput.wasReaderTextSettingsGesture()) &&
         currentActivity->handleReaderTextSettingsGesture()) {
       return;
     }
@@ -272,7 +280,8 @@ void ActivityManager::loop() {
 
     // Top-edge down-swipe opens Quick Settings on frontlight and touch boards.
     // Pushed, so it returns to whatever was underneath -- including mid-book.
-    if ((Frontlight.present() || mappedInput.hasTouch()) && currentActivity->name != "FrontlightPanel" &&
+    if (!BoardConfig::isSticky() && (Frontlight.present() || mappedInput.hasTouch()) &&
+        currentActivity->name != "FrontlightPanel" &&
         mappedInput.wasLightPanelGesture()) {
       if (!mappedInput.wasEdgeFeedbackGiven()) haptic_feedback::touchAction();
       pushActivity(std::make_unique<FrontlightPanelActivity>(renderer, mappedInput));
@@ -366,6 +375,7 @@ void ActivityManager::loop() {
         // The parent's header back rect must not route taps on the pushed
         // screen (which may draw no header of its own).
         HeaderBackTapTarget::clear();
+        HeaderHomeTapTarget::clear();
         LOG_DBG("ACT", "Pushed to activity stack, new size = %zu", stackActivities.size());
       }
       pendingAction = PendingAction::None;
@@ -436,6 +446,10 @@ MappedInputManager::EdgeSwipeContext ActivityManager::buildEdgeSwipeContext() co
   }
   const bool reader = currentActivity->isReaderActivity();
   ctx.allowBack = currentActivity->allowsEdgeBack() && !reader;
+  if (BoardConfig::isSticky()) {
+    ctx.allowHome = !currentActivity->isHomeActivity();
+    return ctx;
+  }
   ctx.allowHome = !currentActivity->isHomeActivity() && !reader && !gpio.hasHomeKey();
   ctx.allowReaderSettings =
       reader && !currentActivity->hasReadingOverlay() &&
@@ -523,6 +537,7 @@ void ActivityManager::exitActivity(const RenderLock& lock) {
   // The outgoing screen's header back button must not eat taps on the next
   // screen; the next header draw re-records it.
   HeaderBackTapTarget::clear();
+  HeaderHomeTapTarget::clear();
 }
 
 void ActivityManager::replaceActivity(std::unique_ptr<Activity>&& newActivity) {
@@ -573,60 +588,47 @@ void ActivityManager::goToUsbDrive() {
 #endif
 }
 
-void ActivityManager::goToSettings() { replaceActivity(std::make_unique<SettingsActivity>(renderer, mappedInput)); }
+void ActivityManager::goToSettings() {
+  if (BoardConfig::isSticky()) {
+    if (currentActivity && currentActivity->name == "ParentSetup") return;
+    pushActivity(std::make_unique<ParentSetupActivity>(renderer, mappedInput));
+    return;
+  }
+  replaceActivity(std::make_unique<SettingsActivity>(renderer, mappedInput));
+}
 
 void ActivityManager::goToFileBrowser(std::string path) {
+  if (path != hellosticky::sd::books() && !hellosticky::sd::isBookPath(path)) path = hellosticky::sd::books();
   replaceActivity(std::make_unique<FileBrowserActivity>(renderer, mappedInput, std::move(path)));
 }
 
 void ActivityManager::goToLibrary() {
-  auto activity = makeUniqueNoThrow<LibraryListActivity>(renderer, mappedInput);
-  if (!activity) {
-    LOG_ERR("ACT", "OOM: library activity");
-    return;
-  }
-  replaceActivity(std::move(activity));
-}
-
-void ActivityManager::goToBrowser() {
-  const auto& servers = OPDS_STORE.getServers();
-  // Skip the server picker when there's only one server configured
-  if (servers.size() == 1) {
-    replaceActivity(std::make_unique<OpdsBookBrowserActivity>(renderer, mappedInput, servers[0]));
+  if (BoardConfig::isSticky()) {
+    replaceActivity(std::make_unique<StickyLibraryActivity>(renderer, mappedInput));
   } else {
-    replaceActivity(std::make_unique<OpdsServerListActivity>(renderer, mappedInput, true));
+    goToFileBrowser(hellosticky::sd::books());
   }
 }
 
-void ActivityManager::goToPlugins(bool showOpds) {
-  replaceActivity(std::make_unique<PluginCatalogActivity>(renderer, mappedInput, showOpds, /*rootMode=*/true));
-}
+void ActivityManager::goToBrowser() { goHome(); }
 
-void ActivityManager::goToReadLater() {
-  auto activity = makeUniqueNoThrow<ReadLaterActivity>(renderer, mappedInput);
-  if (activity) replaceActivity(std::move(activity));
-}
+void ActivityManager::goToPlugins(bool) { goHome(); }
 
-void ActivityManager::goToReader(std::string path, const bool allowFastInitialRefresh) {
-  if (path.empty()) {
-    goToFileBrowser("/");
-    return;
-  }
+void ActivityManager::goToReadLater() { goToLibrary(); }
 
-  if (FsHelpers::hasImageExtension(path)) {
-    auto activity = makeUniqueNoThrow<BmpViewerActivity>(renderer, mappedInput, std::move(path));
-    if (!activity) {
-      LOG_ERR("ACT", "OOM: bitmap viewer activity");
-      return;
-    }
-    replaceActivity(std::move(activity));
+void ActivityManager::goToReader(std::string path, const bool allowFastInitialRefresh, ReaderOrigin origin,
+                                 std::optional<BookmarkEntry> bookmark) {
+  if (!hellosticky::sd::isBookPath(path) || !FsHelpers::hasReflowableBookExtension(path)) {
+    if (origin == ReaderOrigin::Home) goToLibrary();
     return;
   }
 
   auto activity = ReaderActivity::create(renderer, mappedInput, std::move(path), allowFastInitialRefresh);
-  if (activity) {
-    replaceActivity(std::move(activity));
-  }
+  if (!activity) return;
+  activity->readerOrigin = origin;
+  activity->openingBookmark = std::move(bookmark);
+  if (origin == ReaderOrigin::Home) replaceActivity(std::move(activity));
+  else pushActivity(std::move(activity));
 }
 
 void ActivityManager::goToSleep(bool fromTimeout) {
@@ -701,6 +703,10 @@ uint8_t ActivityManager::currentInterfaceFontItem() const {
 
 menufont::Section ActivityManager::currentInterfaceFontSection() const {
   return currentActivity ? currentActivity->interfaceFontContext.section : menufont::Section::General;
+}
+
+bool ActivityManager::previousActivityIs(const char* name) const {
+  return !stackActivities.empty() && stackActivities.back()->name == name;
 }
 
 const char* ActivityManager::currentActivityName() const {

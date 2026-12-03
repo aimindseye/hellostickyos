@@ -241,7 +241,7 @@ void homeControls(toybox::Screen& s, const Model& m, Work& w, fui::Rect r, bool 
          pet::collectionComplete(p) ? int(pet::objectSlot(p.project)) : 4, true,
          unlocked ? &extra_dashboard_add_64 : &extra_lock_32, unlocked);
 }
-void build(toybox::Screen& s, const Model& m, Work& w, Palette* palette, bool lightHeader, bool uppercaseHeader) {
+void build(toybox::Screen& s, const Model& m, Work& w, Palette* palette, bool lightHeader, bool) {
   pixelui::begin(s);
   chrome::headerHeight = 0;
   if (m.resourcesReady && !m.loading && m.profile && m.profile->lifeStatus == pet::LifeStatus::Active &&
@@ -276,7 +276,7 @@ void build(toybox::Screen& s, const Model& m, Work& w, Palette* palette, bool li
     if (m.view != pet::View::Dashboard && m.view != pet::View::Evolution && m.view != pet::View::Reward)
       simple::closeDrawer(s, w);
     PaletteScope header(palette, !lightHeader);
-    simple::navigation(s, m, w, nullptr, true, uppercaseHeader);
+    simple::navigation(s, m);
     return;
   }
   const char* title = !m.resourcesReady                                                       ? tr(STR_PET_APP)
@@ -292,15 +292,17 @@ void build(toybox::Screen& s, const Model& m, Work& w, Palette* palette, bool li
                            m.view == pet::View::Play);
   {
     PaletteScope header(palette, !lightHeader);
-    simple::navigation(s, m, w, title, actions, uppercaseHeader);
+    simple::navigation(s, m, title, actions);
   }
   if (!m.resourcesReady) {
-    requiredresources::build(s, "/apps/pet-v2/", Back, w.button);
+    requiredresources::build(s, "/sd/apps/pet-v2/", Back, w.button,
+                             "Copy the HelloSticky PET resource pack to your SD card, then reopen PET Room.");
     return;
   }
-  if (m.view == pet::View::New || m.view == pet::View::Info || m.view == pet::View::Rules) tabs(s, w, m);
-  auto body = simple::contentBody(s);
-  if (m.view == pet::View::New || m.view == pet::View::Info || m.view == pet::View::Rules) body = s.body();
+  const bool setupView = m.view == pet::View::New || m.view == pet::View::Info || m.view == pet::View::Rules;
+  if (setupView && BoardConfig::isSticky()) s.setContentMarginAbsolute({s.body().y, 36, 44, 36});
+  if (setupView) tabs(s, w, m);
+  const auto body = setupView ? s.body() : simple::contentBody(s);
   if (m.loading) {
     info(s, rect(body.x, body.y + body.height / 3, body.width, 88), tr(STR_PET_LOADING));
     return;

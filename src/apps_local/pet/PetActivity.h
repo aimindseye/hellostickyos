@@ -20,6 +20,7 @@ class PetActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  bool drawsOwnStationeryFrame() const override;
   bool skipLoopDelay() override { return loading; }
   bool allowsEdgeBack() const override {
     return view != pet::View::Projects && (view != pet::View::Play || game.kind != pet::Game::Puzzle);
@@ -108,10 +109,13 @@ class PetActivity final : public Activity {
   void show(pet::View);
   void enterName();
   EmbeddedKeyboard nameKeyboard;
+  bool showsBack() const;
   void back();
+  void authorizePetChange(pet::View target);
   void changeTab(int);
   int nextTab(int) const;
   bool commit();
+  void applyShopInventory();
   void notice(const char*, pet::View, petui::NoticeKind = petui::NoticeKind::Information, petui::CareResult = {});
   void acknowledge(bool collectProject = false);
   void react(petreact::Kind);

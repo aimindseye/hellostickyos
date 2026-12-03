@@ -625,17 +625,23 @@ void EmbeddedKeyboard::drawGame(fui::DrawTarget& target, const fui::DeviceContex
   data->interactions.publish();
   if (!data->alternates.active()) data->interactions.paintButtonFocus(target);
 }
-void EmbeddedKeyboard::drawName(toybox::Screen& screen, const char* title, const NamePresentation& name) {
+void EmbeddedKeyboard::drawName(toybox::Screen& screen, const char* title, const NamePresentation& name,
+                                bool drawHeader) {
   if (!data) return;
   pixelui::begin(screen);
-  pixelui::Header header;
-  header.title = title;
-  header.back = true;
-  header.clockText = screen.headerStatus().clock;
-  pixelui::header(screen.target(), screen.device(), header);
-  chrome::framebufferLightHeader = false;
-  data->back = pixelui::geometry(screen.device()).back;
-  backui::publish(true, data->back);
+  if (drawHeader) {
+    pixelui::Header header;
+    header.title = title;
+    header.back = true;
+    header.clockText = screen.headerStatus().clock;
+    pixelui::header(screen.target(), screen.device(), header);
+    chrome::framebufferLightHeader = false;
+    data->back = pixelui::geometry(screen.device()).back;
+    backui::publish(true, data->back);
+  } else {
+    data->back = {};
+    screen.setContentMarginAbsolute({screen.body().y, 36, 44, 36});
+  }
   const auto body = screen.body();
   const bool wide = body.width > body.height;
   constexpr int gap = 14, fieldHeight = 90, footerHeight = 54;

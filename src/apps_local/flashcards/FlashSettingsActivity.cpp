@@ -1,9 +1,12 @@
 #include "FlashSettingsActivity.h"
 
+#include <BoardConfig.h>
+
 #include <Logging.h>
 #include <Memory.h>
 
 #include "../../CrossPointSettings.h"
+#include "hellosticky/stationery_shell.h"
 #include "../../components/SideButtonNavigation.h"
 #include "../ui/PixelMenuTheme.h"
 #include "FlashTextSize.h"
@@ -94,6 +97,8 @@ void FlashSettingsActivity::loop() {
   model.error = false;
   requestUpdate();
 }
+bool FlashSettingsActivity::drawsOwnStationeryFrame() const { return BoardConfig::isSticky(); }
+
 void FlashSettingsActivity::render(RenderLock&&) {
   renderer.clearScreen();
   auto target = toybox::makeTarget(renderer);
@@ -106,6 +111,7 @@ void FlashSettingsActivity::render(RenderLock&&) {
   toybox::Screen screen(frame);
   ready = false;
   flashui::textSettings(screen, model);
+  if (BoardConfig::isSticky()) hellosticky::stationery::mappedCompactHeader(renderer, "Card text");
   popup.render(renderer);
   ready = true;
   toybox::reportOverflow(interactions, "Flashcard text settings", &renderer);

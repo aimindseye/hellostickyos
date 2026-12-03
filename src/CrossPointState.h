@@ -21,6 +21,7 @@ class CrossPointState : public PersistableStore<CrossPointState> {
   uint8_t recentOverlaySleepPos = 0;
   uint8_t recentOverlaySleepFill = 0;
   uint8_t readerActivityLoadCount = 0;
+  uint32_t readerOpenSequence = 0;
   bool lastSleepFromReader = false;
   bool showBootScreen = true;
   std::string lastSeenVersion;

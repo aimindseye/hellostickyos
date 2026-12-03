@@ -48,7 +48,8 @@ class CrossPointWebServerActivity final : public Activity {
   unsigned long lastHandleClientTime = 0;
 
   // Set when Back or Home is seen while an upload holds handleClient().
-  bool leaveRequested = false;
+  enum class ExitRequest { None, Back, Home };
+  ExitRequest exitRequest = ExitRequest::None;
 
   // Sustained WiFi-loss tracking; abandon only after WIFI_ABANDON_MS.
   int consecutiveDisconnects = 0;
@@ -75,6 +76,7 @@ class CrossPointWebServerActivity final : public Activity {
   void onEnter() override;
   void onExit() override;
   void loop() override;
+  bool drawsOwnStationeryFrame() const override;
   void render(RenderLock&&) override;
   bool skipLoopDelay() override { return webServer && webServer->isRunning(); }
   bool preventAutoSleep() override { return webServer && webServer->isRunning(); }

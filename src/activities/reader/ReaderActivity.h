@@ -20,6 +20,9 @@ class ReaderActivity : public Activity {
 
  protected:
   std::string bookPath;
+  ReaderOrigin readerOrigin = ReaderOrigin::Home;
+  std::optional<BookmarkEntry> openingBookmark;
+  void leaveToOrigin();
   int pagesUntilFullRefresh = 0;
   bool forcedRefreshPending = false;
 
@@ -110,7 +113,8 @@ class ReaderActivity : public Activity {
   bool handleEndOfBookPageTurn(bool prevTriggered, bool nextTriggered);
   void clearEndOfBookOptionsIfNeeded();
   void disableFastInitialRefresh();
-  void notePageTurn(bool forward, bool succeeded);
+  void notePageTurn(bool forward, bool succeeded, bool manual = true);
+  uint32_t questPageTurnMs = 0;
   bool flushReaderSession();
   void requestFinishBook();
   void recordEndOfBook();

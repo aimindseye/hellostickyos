@@ -36,6 +36,7 @@ class KeyboardEntryActivity : public Activity {
   void setPasswordVisible(bool visible) { passwordVisible = inputType == InputType::Password && visible; }
   void onExit() override;
   void loop() override;
+  bool drawsOwnStationeryFrame() const override;
   void render(RenderLock&&) override;
   bool preventAutoSleep() override { return true; }
 

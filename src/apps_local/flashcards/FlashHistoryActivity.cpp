@@ -1,5 +1,6 @@
 #include "FlashHistoryActivity.h"
 
+#include <BoardConfig.h>
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -9,6 +10,8 @@
 #include <cstring>
 #include <ctime>
 
+#include "hellosticky/sd_paths.h"
+#include "hellosticky/stationery_shell.h"
 #include "../ui/Dashboard.h"
 #include "../ui/PageIndicator.h"
 #include "../ui/PixelMenuTheme.h"
@@ -77,7 +80,7 @@ void FlashHistoryActivity::discover(const char* root) {
 void FlashHistoryActivity::discoverAll() {
   if (allDiscovered) return;
   discover("/.crosspoint/flashcards");
-  discover(Storage.exists("/FLASHCARDS") ? "/FLASHCARDS" : "/flashcards");
+  discover(hellosticky::sd::decks());
   discover("/study");
   allDiscovered = true;
 }
@@ -405,6 +408,8 @@ void FlashHistoryActivity::loop() {
   ready = false;
   requestUpdate();
 }
+bool FlashHistoryActivity::drawsOwnStationeryFrame() const { return BoardConfig::isSticky(); }
+
 void FlashHistoryActivity::render(RenderLock&&) {
   renderer.clearScreen();
   auto target = toybox::makeTarget(renderer);
@@ -491,6 +496,17 @@ void FlashHistoryActivity::render(RenderLock&&) {
     dashboard::action(screen, fui::makeRect(b.x, b.bottom() - 56, b.width, 56),
                       showAnswer ? tr(STR_FLASH_QUESTION) : tr(STR_FLASH_ANSWER), flashui::ViewSession,
                       &extra_dashboard_eye_32);
+  }
+  if (BoardConfig::isSticky()) {
+    const char* title = "Study history";
+    switch (view) {
+      case View::History: break;
+      case View::Session: title = "Review session"; break;
+      case View::Cards: title = "Reviewed cards"; break;
+      case View::Filter: title = "Deck filter"; break;
+      case View::Card: title = "Reviewed card"; break;
+    }
+    hellosticky::stationery::mappedCompactHeader(renderer, title);
   }
   ready = true;
   toybox::reportOverflow(interactions, "Flashcards history", &renderer);

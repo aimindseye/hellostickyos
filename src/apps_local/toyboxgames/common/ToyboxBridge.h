@@ -21,6 +21,7 @@ class ToyboxAppActivity : public Activity {
   void prepareForSleep() override;
   void loop() override;
   void render(RenderLock&&) override;
+  bool drawsOwnStationeryFrame() const override;
 
  private:
   struct Impl;

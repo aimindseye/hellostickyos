@@ -10,26 +10,14 @@
 // as pixel constants throughout.
 constexpr int SCREEN_W = 480, SCREEN_H = 800;
 
-constexpr int TOPBAR_H = 52;  // v2: the kit's bar (was 40)
+constexpr int TOPBAR_H = 72;
 constexpr int BACK_W = 110;
 constexpr int HELP_W = 56;
 
-// The two corner buttons are tapped more than anything else and sit where a
-// thumb is least accurate, so their touch areas reach ten pixels below the bar
-// they are drawn in. Nothing is drawn there; it is depth you cannot see.
-//
-// 56 is the ceiling, not a preference (50 under the old 40 px bar): a screen's
-// first row of controls starts at the bar's foot plus a little, and a control inside this zone would become unreachable
-// rather than merely hard to hit, because the back tap is tested first. The
-// preview harness holds that line with static assertions.
-constexpr int BAR_TOUCH_H = 56;
+// Legacy canvas geometry for the portable helpers. The firmware host
+// publishes hit rectangles from the shared app header.
+constexpr int BAR_TOUCH_H = TOPBAR_H;
 
-// v2 chrome (kit "Toybox v2 UI", 21 Nov 2026). Back is a peeled paper corner
-// with an arrow on its black underside -- no word beside it -- and the bar is
-// plain white with no rule under it (owner, 21 Nov: "remove dot line from
-// every top bar"), so the page and its title read as one sheet. The bar keeps its 40 px height for now: every app below it is
-// laid out against 40, and those layouts move to the kit's 52 one app at a
-// time. The corner is scaled from the kit's 64-unit drawing.
 namespace chrome2 {
 // The corner, top-left, `s` px square: the black underside, the lifted flap,
 // its crease, and a white back arrow on the black.

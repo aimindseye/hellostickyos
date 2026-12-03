@@ -14,22 +14,26 @@
 
 namespace studyui {
 
-fui::Rect imageViewport(const fui::DeviceContext& device, uint8_t zoom) {
-  const auto body = pixelui::geometry(device).body;
+fui::Rect imageViewport(const fui::DeviceContext& device, uint8_t zoom, bool stationery) {
+  const auto body = stationery ? flashui::stickyBody(device) : pixelui::geometry(device).body;
   const bool sidebar = zoom && device.width > device.height;
   const int footer = !zoom || sidebar ? 64 : 120;
   return fui::makeRect(body.x, body.y, body.width - (sidebar ? 60 : 0), std::max(1, int(body.height) - footer));
 }
-void buildImage(toybox::Screen& screen, uint8_t zoom, uint8_t turns) {
-  pixelui::begin(screen);
+void buildImage(toybox::Screen& screen, uint8_t zoom, uint8_t turns, bool stationery) {
+  if (stationery) {
+    flashui::stickyHeader(screen, true);
+  } else {
+    pixelui::begin(screen);
   pixelui::Header header;
   header.title = tr(STR_FLASH_IMAGE);
   header.back = screen.device().hasTouch;
   char scale[12];
   std::snprintf(scale, sizeof(scale), tr(STR_CARD_IMAGE_SCALE_FORMAT), 1u << std::min<unsigned>(zoom, 3));
   header.rightLabel = zoom ? scale : tr(STR_FLASH_IMAGE_FIT);
-  pixelui::header(screen, header);
-  const auto viewport = imageViewport(screen.device(), zoom);
+    pixelui::header(screen, header);
+  }
+  const auto viewport = imageViewport(screen.device(), zoom, stationery);
   screen.frame().hit(viewport, ImagePan, 0, fui::InputTouch | fui::InputDrag);
   if (zoom) {
     const auto ink = fui::Paint::solid(fui::Color::Black);
@@ -447,9 +451,9 @@ void buildDeck(toybox::Screen& screen, const DeckModel& model) {
   screen.list(list, doorBand, fui::LayoutAnchor::Bottom);
 }
 
-CardLayout cardLayout(const fui::DeviceContext& device, bool answer, bool, bool hasPhoto) {
+CardLayout cardLayout(const fui::DeviceContext& device, bool answer, bool, bool hasPhoto, bool stationery) {
   CardLayout out;
-  const auto b = pixelui::geometry(device).body;
+  const auto b = stationery ? flashui::stickyBody(device) : pixelui::geometry(device).body;
   const bool wide = b.width > b.height;
   const int top = b.y + (answer ? 44 : 94), controls = answer ? 200 : 190;
   if (wide) {
@@ -481,17 +485,21 @@ CardLayout cardLayout(const fui::DeviceContext& device, bool answer, bool, bool 
   }
   return out;
 }
-void buildCard(toybox::Screen& screen, const CardModel& m) {
-  pixelui::begin(screen);
-  pixelui::Header h;
-  h.back = screen.device().hasTouch;
-  h.title = tr(STR_FLASHCARDS_APP);
-  h.mark = fui::bitmapFromIcon(icon_go_settings_32);
-  h.markAction = flashui::Settings;
-  pixelui::header(screen, h);
-  backui::publish(h.back, pixelui::geometry(screen.device()).back);
+void buildCard(toybox::Screen& screen, const CardModel& m, bool stationery) {
+  if (stationery) {
+    flashui::stickyHeader(screen, true);
+  } else {
+    pixelui::begin(screen);
+    pixelui::Header h;
+    h.back = screen.device().hasTouch;
+    h.title = tr(STR_FLASHCARDS_APP);
+    h.mark = fui::bitmapFromIcon(icon_go_settings_32);
+    h.markAction = flashui::Settings;
+    pixelui::header(screen, h);
+    backui::publish(h.back, pixelui::geometry(screen.device()).back);
+  }
   const auto b = screen.body();
-  const auto l = cardLayout(screen.device(), m.answer, m.canUndo, m.hasPhoto);
+  const auto l = cardLayout(screen.device(), m.answer, m.canUndo, m.hasPhoto, stationery);
   const bool wide = b.width > b.height;
   char label[160];
   pixelui::text(screen.target(), fui::makeRect(b.x, b.y, b.width * 2 / 3, 32), m.deck, 0);
@@ -540,6 +548,7 @@ void buildCard(toybox::Screen& screen, const CardModel& m) {
                                      StrId::STR_UI_EASY_493F11};
   const freeink::Icon* icons[] = {&extra_rotate_cw_32, &extra_dashboard_bars_32, &extra_check_32,
                                   &extra_dashboard_easy_32};
+  static constexpr const char* childLabels[] = {"Again", "Hard", "Got it", "Easy"};
   for (int n = 0; n < 4; ++n) {
     auto r = l.ratings[n];
     screen.frame().hit(r, flashui::Rate, n + 1);
@@ -548,7 +557,7 @@ void buildCard(toybox::Screen& screen, const CardModel& m) {
     dashboard::frame(screen, r, 2);
     dashboard::icon(screen, fui::makeRect(r.x + 12, r.y + 24, wide ? 28 : 40, wide ? 28 : 40), *icons[n], focused);
     pixelui::text(screen.target(), fui::makeRect(r.x + (wide ? 48 : 76), r.y + 10, r.width - (wide ? 56 : 84), 30),
-                  I18N.get(labels[n]), 0, focused ? fui::Color::White : fui::Color::Black);
+                  stationery ? childLabels[n] : I18N.get(labels[n]), 0, focused ? fui::Color::White : fui::Color::Black);
     fittext::draw(screen.target(), fui::makeRect(r.x + (wide ? 48 : 76), r.y + 48, r.width - (wide ? 56 : 84), 30),
                   m.delays[n], 4, 1, fui::TextAlign::Left, focused ? fui::Color::White : fui::Color::Black);
   }

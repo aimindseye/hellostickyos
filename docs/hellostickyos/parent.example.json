@@ -1,0 +1,35 @@
+{
+  "network": {
+    "timezone": "America/New_York",
+    "wifi_ssid": "",
+    "wifi_password": ""
+  },
+  "study_to_play": {
+    "enabled": true,
+    "reset_hour_local": 4,
+    "quests_required_to_unlock_games": 1,
+    "quest_options": {
+      "reading_minutes": 15,
+      "min_page_turn_sec": 15,
+      "max_page_turn_sec": 120,
+      "flashcards_reviewed": 20,
+      "tutor_lessons_min_accuracy_pct": 80,
+      "spiral_review_pass_score": 2
+    },
+    "rewards": {
+      "daily_quest_star_coins": 25,
+      "tutor_lesson_star_coins": 20,
+      "spiral_review_star_coins": 15,
+      "game_win_star_coins": 5
+    }
+  },
+  "quiet_hours": {
+    "enabled": true,
+    "start_24h": "21:00",
+    "end_24h": "07:00",
+    "lock_games_shelf": true
+  },
+  "voice_studio": {
+    "max_clip_seconds": 180
+  }
+}

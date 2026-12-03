@@ -1,5 +1,7 @@
 #include "EpubReaderClippingListActivity.h"
 
+#include <BoardConfig.h>
+
 #include <GfxRenderer.h>
 #include <I18n.h>
 #include <Logging.h>
@@ -16,6 +18,7 @@
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
+#include "hellosticky/stationery_shell.h"
 
 namespace fui = freeink::ui;
 
@@ -184,7 +187,8 @@ bool EpubReaderClippingListActivity::handleButtons() {
 }
 
 void EpubReaderClippingListActivity::drawChrome() {
-  pixelui::drawHeader(renderer, tr(STR_VIEW_CLIPPINGS), I18N.getLanguage() != Language::EN);
+  if (BoardConfig::isSticky()) hellosticky::stationery::mappedCompactHeader(renderer, tr(STR_VIEW_CLIPPINGS), "‹ Book");
+  else pixelui::drawHeader(renderer, tr(STR_VIEW_CLIPPINGS), I18N.getLanguage() != Language::EN);
 }
 void EpubReaderClippingListActivity::onSavedAction(const fui::ActionEvent& event, void* user) {
   auto& self = *static_cast<EpubReaderClippingListActivity*>(user);

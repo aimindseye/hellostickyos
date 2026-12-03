@@ -244,6 +244,14 @@ class GfxRenderer {
   int getScreenWidth() const;
   int getScreenHeight() const;
   void tapToLogical(float nx, float ny, int& outX, int& outY) const;
+  using FrameDecoration = void (*)(const GfxRenderer&);
+  void setFrameDecoration(FrameDecoration draw) { frameDecoration_ = draw; }
+
+ private:
+  FrameDecoration frameDecoration_ = nullptr;
+  void decorateFrame() const { if (frameDecoration_) frameDecoration_(*this); }
+
+ public:
   void displayBuffer(HalDisplay::RefreshMode refreshMode = HalDisplay::FAST_REFRESH) const;
   // One-shot: the next displayBuffer(), displayBufferAsync(), or
   // displayGrayscaleBase() call uses `mode`

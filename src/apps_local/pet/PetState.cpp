@@ -12,7 +12,8 @@ constexpr unsigned NAME_OFFSET = 144, OWNED_OFFSET = 176, DEATH_NOTICE_OFFSET = 
 constexpr unsigned MOMENT_MASK_OFFSET = 214, MOMENT_RECORDS_OFFSET = 218, MOMENT_RECORD_BYTES = 16;
 constexpr unsigned PROVISIONS_OFFSET = MOMENT_RECORDS_OFFSET + MOMENT_COUNT * MOMENT_RECORD_BYTES;
 constexpr unsigned PROJECT_STARTED_OFFSET = PROVISIONS_OFFSET + 32, PROJECT_VERSION_OFFSET = PROJECT_STARTED_OFFSET + 8;
-static_assert(PROJECT_VERSION_OFFSET < STATE_BYTES - 4);
+constexpr unsigned SHOP_MEALS_USED_OFFSET = PROJECT_VERSION_OFFSET + 2;
+static_assert(SHOP_MEALS_USED_OFFSET + 4 <= STATE_BYTES - 4);
 static_assert(PROVISIONS_OFFSET + 32 <= STATE_BYTES - 4);
 static_assert(OWNED_OFFSET + EXTRA_OWNED_BYTES <= DEATH_NOTICE_OFFSET);
 static_assert(DEATH_NOTICE_OFFSET < STATE_BYTES - 4);
@@ -100,7 +101,11 @@ uint64_t projectRemaining(const Profile& p) {
   const auto target = projectRequiredSeconds(ownedCount(p)), progress = projectProgressSeconds(p);
   return target > progress ? target - progress : 0;
 }
-uint64_t food(const Profile& p) { return p.earnedFood > p.spentFood ? p.earnedFood - p.spentFood : 0; }
+uint64_t food(const Profile& p) {
+  const auto earned = p.earnedFood > p.spentFood ? p.earnedFood - p.spentFood : 0;
+  const auto purchased = p.shopMealsPurchased > p.shopMealsUsed ? p.shopMealsPurchased - p.shopMealsUsed : 0;
+  return earned + purchased;
+}
 unsigned dailyFood(uint32_t seconds) {
   static constexpr uint16_t MINUTES[] = {5, 10, 15, 30, 60, 120};
   unsigned count = 0;
@@ -158,8 +163,13 @@ bool unequip(Profile& p, unsigned item) {
   return true;
 }
 bool feed(Profile& p) {
-  if (!canCare(p) || p.resting || !food(p) || p.saciety == 100 || p.spentFood == UINT32_MAX) return false;
-  ++p.spentFood;
+  if (!canCare(p) || p.resting || p.saciety == 100) return false;
+  if (p.earnedFood > p.spentFood && p.spentFood < UINT32_MAX)
+    ++p.spentFood;
+  else if (p.shopMealsPurchased > p.shopMealsUsed)
+    ++p.shopMealsUsed;
+  else
+    return false;
   p.saciety = uint8_t(std::min(100u, unsigned(p.saciety) + 25));
   p.memories |= 4;
   return true;
@@ -413,6 +423,7 @@ void encode(const Profile& p, uint8_t* out) {
   put(out + PROVISIONS_OFFSET + 24, p.noticedMedicine, 8);
   put(out + PROJECT_STARTED_OFFSET, p.projectStartedSeconds, 8);
   out[PROJECT_VERSION_OFFSET] = 1;
+  put(out + SHOP_MEALS_USED_OFFSET, p.shopMealsUsed, 4);
   std::memcpy(out + OWNED_OFFSET, p.ownedExtra, EXTRA_OWNED_BYTES);
   put(out + 4, p.sequence, 4);
   put(out + 8, p.baselineSeconds, 8);
@@ -569,6 +580,7 @@ bool decode(const uint8_t* in, Profile& p, size_t bytes) {
   }
   if (provisions) {
     p.earnedFood = get(in + PROVISIONS_OFFSET, 8);
+    p.shopMealsUsed = uint32_t(get(in + SHOP_MEALS_USED_OFFSET, 4));
     p.earnedMedicine = get(in + PROVISIONS_OFFSET + 8, 8);
     p.noticedFood = get(in + PROVISIONS_OFFSET + 16, 8);
     p.noticedMedicine = get(in + PROVISIONS_OFFSET + 24, 8);

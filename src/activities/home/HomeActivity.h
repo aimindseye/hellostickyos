@@ -149,4 +149,5 @@ class HomeActivity final : public Activity {
   void runIdleWork() override;
   void render(RenderLock&&) override;
   bool isHomeActivity() const override { return true; }
+  bool drawsOwnStationeryFrame() const override { return true; }
 };

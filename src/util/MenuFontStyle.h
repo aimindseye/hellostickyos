@@ -5,7 +5,7 @@
 namespace menufont {
 // Append new faces: these values are persisted in settings and section overrides.
 enum class Style : uint8_t { Pixel = 0, Classic = 1, NotoSans = 2, NotoSerif = 3, Count = 4 };
-inline constexpr Style kDefault = Style::Pixel;
+inline constexpr Style kDefault = Style::NotoSans;
 constexpr Style normalized(uint8_t value) { return value < uint8_t(Style::Count) ? Style(value) : kDefault; }
 enum class Override : uint8_t { General = 0, Pixel = 1, Classic = 2, NotoSans = 3, NotoSerif = 4, Count = 5 };
 enum class Section : uint8_t {
@@ -60,7 +60,10 @@ inline constexpr const char* kItemKeys[] = {
     "CASTLE DUEL",   "STICKY LOTUS", "BLACKJACK", "TOWER OF HANOI", "MEMORY",     "CODEBREAKER",
     "HIGHER OR LOWER", "POCKET BGG", "TOYBOX TOOLS", "HANDWRITING PAD", "PREGNANCY JOURNAL",
     "INKSALAH PRAYER", "BOOK OF ANSWERS", "RX NUDGE", "GEOMETRY TUTOR", "SD DEBUGGER",
-    "EDC TOOLS",     "STICKY LAB",   "STICKY TIEMPO", "BUS ETA",    "MICRONOTES", "STREAM DECK"};
+    "EDC TOOLS",     "STICKY LAB",   "STICKY TIEMPO", "BUS ETA",    "MICRONOTES", "STREAM DECK",
+    "GRADE 6 TUTOR", "VOICE STUDIO",
+    "24 MATH", "COORD BATTLESHIP", "SPELLING DUEL", "SPY CIPHER",
+};
 inline constexpr int kItemCount = sizeof(kItemKeys) / sizeof(kItemKeys[0]);
 inline constexpr uint8_t kNoItem = kItemCount;
 constexpr bool sameKey(const char* a, const char* b) {

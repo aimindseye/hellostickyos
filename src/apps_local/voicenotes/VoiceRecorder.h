@@ -9,7 +9,7 @@ namespace voicenotes {
 class VoiceRecorder {
  public:
   static constexpr uint32_t kSampleRate = 16000;
-  static constexpr int kMaxSeconds = 60;
+  static constexpr int kMaxSeconds = 180;
   static constexpr size_t kMaxSamples = kSampleRate * kMaxSeconds;
   static constexpr size_t kMaxBytes = kMaxSamples * sizeof(int16_t);
 

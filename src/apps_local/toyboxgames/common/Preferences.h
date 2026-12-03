@@ -1,8 +1,5 @@
-// HalStorage-backed drop-in replacement for ESP32 Arduino Preferences.h
-// Used by ported Toybox games & utilities inside CrossNext native modules.
+// HalStorage-backed preferences for the ported Toybox games.
 #pragma once
-#define _PREFERENCES_H_
-#define _Preferences_h_
 
 #include <Arduino.h>
 #include <HalStorage.h>
@@ -14,7 +11,7 @@
 #include <string>
 #include <vector>
 
-class Preferences {
+class ToyboxSdPreferences {
  public:
   bool begin(const char* name, bool readOnly = false) {
     readOnly_ = readOnly;

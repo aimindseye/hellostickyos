@@ -1,6 +1,7 @@
 #include "ReaderActivity.h"
 
 #include <BlePageTurner.h>
+#include <BoardConfig.h>
 #include <FontCacheManager.h>
 #include <FsHelpers.h>
 #include <HalStorage.h>
@@ -15,6 +16,9 @@
 #include <cstdio>
 #include <cstring>
 
+#include "hellosticky/study_gate.h"
+#include "hellosticky/reading_history.h"
+#include "hellosticky/stationery_shell.h"
 #include "../../apps_local/reading/ReadingStatsStore.h"
 #include "../../apps_local/readertext/ReaderMenuTrigger.h"
 #include "CrossPointSettings.h"
@@ -58,7 +62,18 @@ void ReaderActivity::applyInitialOrientation() { ReaderUtils::applyOrientation(r
 
 void ReaderActivity::disableFastInitialRefresh() { pagesUntilFullRefresh = 0; }
 
-void ReaderActivity::notePageTurn(const bool forward, const bool succeeded) {
+void ReaderActivity::notePageTurn(const bool forward, const bool succeeded, const bool manual) {
+  if (succeeded && manual) {
+    const uint32_t now = millis();
+    const uint32_t seconds = (now - questPageTurnMs) / 1000;
+    auto& gate = hellosticky::StudyGate::instance();
+    const auto& config = gate.config();
+    if (questPageTurnMs && forward && seconds >= static_cast<uint32_t>(config.minPageTurnSeconds) &&
+        seconds <= static_cast<uint32_t>(config.maxPageTurnSeconds)) {
+      gate.addActiveReadingSeconds(seconds);
+    }
+    questPageTurnMs = now;
+  }
   RenderLock lock(*this);
   if (succeeded) clearContentsReturn();
   readerSession.noteTurn(forward, succeeded);
@@ -157,13 +172,16 @@ void ReaderActivity::rememberBookOnceRendered() {
   ensureCompletionStatus();
   bookRemembered = true;
   APP_STATE.openEpubPath = bookPath;
-  APP_STATE.saveToFile();
+  if (BoardConfig::isSticky()) ++APP_STATE.readerOpenSequence;
+  const bool stateSaved = APP_STATE.saveToFile();
+  if (BoardConfig::isSticky() && stateSaved) hellosticky::reading::recordOpen(bookPath, APP_STATE.readerOpenSequence);
   RECENT_BOOKS.addBook(bookPath, getBookTitle(), getBookAuthor(), getBookThumbBmpPath());
   const pluginevents::Var openVars[] = {{"book", bookPath.c_str()}};
   pluginevents::emit(pluginevents::Event::ReaderOpen, openVars, 1);
 }
 
 void ReaderActivity::onExit() {
+  if (BoardConfig::isSticky()) rememberBookOnceRendered();
   Activity::onExit();
 
   // Keep rebuildable font buffers from pinning the heap between reading sessions.
@@ -195,6 +213,7 @@ void ReaderActivity::onExit() {
 }
 
 void ReaderActivity::prepareForSleep() {
+  if (BoardConfig::isSticky()) rememberBookOnceRendered();
   readingPace.pause();
   flushReaderSession();
 }
@@ -319,7 +338,17 @@ void ReaderActivity::recordEndOfBook() {
     LOG_ERR("READER", "Could not record end-of-book completion");
 }
 
+void ReaderActivity::leaveToOrigin() {
+  if (readerOrigin == ReaderOrigin::Home) activityManager.goToLibrary();
+  else finish();
+}
+
 bool ReaderActivity::handleBackNavigation() {
+  if (BoardConfig::isSticky()) {
+    if (!mappedInput.wasReleased(MappedInputManager::Button::Back) && !mappedInput.wasBackGesture()) return false;
+    leaveToOrigin();
+    return true;
+  }
   return ReaderUtils::handleBackNavigation(mappedInput, activityManager, bookPath.c_str(),
                                            {this, [](void* ctx) { static_cast<ReaderActivity*>(ctx)->onGoHome(); }});
 }
@@ -338,6 +367,7 @@ void ReaderActivity::clearEndOfBookOptionsIfNeeded() {
 // values fall back to the bottom swipe). The Home-key reader menu action and
 // Confirm keep opening the sheet whatever is selected.
 bool ReaderActivity::handleReaderTextSettingsGesture() {
+  if (BoardConfig::isSticky()) return false;
   const bool button = mappedInput.homeButtonAction() == HomeButtonAction::ReaderMenu;
   const bool bottom = mappedInput.wasReaderTextSettingsGesture() && !button;
   auto trigger = readertext::menuTrigger(SETTINGS.readerTextTrigger);
@@ -435,6 +465,22 @@ void ReaderActivity::loop() {
 void ReaderActivity::render(RenderLock&&) {
   bleturner::settleStart();
   if (isAtEndOfBook()) {
+    if (BoardConfig::isSticky()) {
+      namespace paper = hellosticky::stationery;
+      renderer.clearScreen();
+      const auto title = getBookTitle();
+      paper::header(renderer, title.c_str(), readerOrigin == ReaderOrigin::Pet ? "‹ PET" : "‹ Library");
+      renderer.drawCenteredText(paper::titleFont, paper::headerBottom + 46, "Book finished!", true,
+                                EpdFontFamily::BOLD);
+      renderer.drawCenteredText(UI_12_FONT_ID, paper::headerBottom + 112, "100% read");
+      paper::button(renderer, paper::previousBox(renderer.getScreenHeight()), "‹ Prev");
+      renderer.displayBuffer();
+      onEndOfBookRendered();
+      markPageRendered();
+      readerSession.onRenderComplete(millis(), trustedtime::trustedNow(), getProgressBasisPoints());
+      endRenderedPending.store(true, std::memory_order_release);
+      return;
+    }
     if (!endOfBookOptions) {
       endOfBookOptions = makeUniqueNoThrow<EndOfBookOptions>(renderer);
       if (!endOfBookOptions) LOG_ERR("READER", "OOM: EndOfBookOptions");

@@ -28,11 +28,9 @@
 #include "WifiCredentialStore.h"
 #include "activities/settings/BleSettingsActivity.h"
 #include "apps_local/Shelf.h"
-#include "apps_local/appstore/AppStoreActivity.h"
 #include "apps_local/power/PowerMenuActivity.h"
 #include "apps_local/reading/ReadingStatsActivity.h"
 #include "apps_local/tools/QuickMenuStore.h"
-#include "apps_local/tools/QuickSettingsConfigActivity.h"
 #include "apps_local/ui/PixelMenuTheme.h"
 #include "apps_local/ui/QuickActionSupport.h"
 #include "apps_local/ui/QuickSettingsDirtyRegion.h"
@@ -337,18 +335,6 @@ void FrontlightPanelActivity::runTile(const int idx, const bool longPress) {
       persistLightSettings();
       shelf::openFolder(1, renderer, mappedInput);
       return;
-    case quickui::Shortcut::Services:
-      persistLightSettings();
-      if (SETTINGS.pluginsEnabled || !OPDS_STORE.hasServers()) {
-        if (!SETTINGS.pluginsEnabled) {
-          SETTINGS.pluginsEnabled = 1;
-          SETTINGS.saveToFile();
-        }
-        activityManager.goToPlugins(OPDS_STORE.hasServers());
-      } else {
-        activityManager.goToBrowser();
-      }
-      return;
     case quickui::Shortcut::Settings:
       persistLightSettings();
       activityManager.goToSettings();
@@ -356,10 +342,6 @@ void FrontlightPanelActivity::runTile(const int idx, const bool longPress) {
     case quickui::Shortcut::UsbDrive:
       persistLightSettings();
       activityManager.goToUsbDrive();
-      return;
-    case quickui::Shortcut::AppStore:
-      persistLightSettings();
-      if (auto act = AppStoreActivity::create(renderer, mappedInput)) activityManager.replaceActivity(std::move(act));
       return;
     case quickui::Shortcut::AppShortcut0:
     case quickui::Shortcut::AppShortcut1:
@@ -377,6 +359,8 @@ void FrontlightPanelActivity::runTile(const int idx, const bool longPress) {
       }
       return;
     }
+    case quickui::Shortcut::Services:
+    case quickui::Shortcut::AppStore:
     case quickui::Shortcut::Count:
       break;
   }
@@ -475,21 +459,9 @@ void FrontlightPanelActivity::openBluetoothSettings() {
 }
 
 void FrontlightPanelActivity::openQuickSettingsConfig() {
+  // Option A: Open Settings directly instead of legacy CrossPlay QuickSettingsConfigActivity
   persistLightSettings();
-  auto next = makeUniqueNoThrow<QuickSettingsConfigActivity>(renderer, mappedInput);
-  if (!next) {
-    LOG_ERR("QUICK", "OOM: quick settings config");
-    return;
-  }
-  startActivityForResult(std::move(next), [this](const ActivityResult&) {
-    RenderLock lock;
-    syncLightState(true);
-    renderer.clearScreen();
-    panelBottom = 0;
-    backdropPainted = false;
-    resetUi();
-    requestUpdate();
-  });
+  activityManager.goToSettings();
 }
 
 void FrontlightPanelActivity::toggleWifi() {
@@ -669,9 +641,20 @@ void FrontlightPanelActivity::preparePanelModel() {
   } else {
     shownMinute = -1;
   }
+  // Fixed 8-tile HelloStickyOS curated drawer (no leftover CrossPlay toggles or +Add Game bypass)
+  static constexpr quickui::Shortcut kHelloStickyDrawer[8] = {
+      quickui::Shortcut::Wifi,     quickui::Shortcut::KeySound, quickui::Shortcut::Dark,    quickui::Shortcut::Refresh,
+      quickui::Shortcut::Settings, quickui::Shortcut::UsbDrive, quickui::Shortcut::Restart, quickui::Shortcut::Sleep,
+  };
   const auto& qm = quickmenu::config();
+  (void)qm;
   quickui::Shortcut visible[quickui::kMaxItems]{};
-  int count = quickmenu::collectVisible(qm, quickui::supportedShortcutMask(), visible, quickui::kMaxItems);
+  int count = 0;
+  for (quickui::Shortcut s : kHelloStickyDrawer) {
+    if (quickui::isShortcutSupported(s) && count < quickui::kMaxItems) {
+      visible[count++] = s;
+    }
+  }
   if (count <= 0) {
     visible[0] = quickui::Shortcut::Dark;
     count = 1;

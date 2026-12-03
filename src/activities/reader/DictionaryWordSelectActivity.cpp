@@ -9,6 +9,7 @@
 #include "CrossPointSettings.h"
 #include "DictionaryDefinitionActivity.h"
 #include "components/UITheme.h"
+#include "hellosticky/stationery_shell.h"
 
 namespace {
 
@@ -71,7 +72,7 @@ void DictionaryWordSelectActivity::performLookup() {
     {
       RenderLock lock;
       popup = Popup::None;
-      page.reset();
+      if (readerTitle.empty()) page.reset();
     }
     auto activity = makeUniqueNoThrow<DictionaryDefinitionActivity>(
         renderer, mappedInput, std::move(headword), std::move(definition), dict.definitionsAreHtml(), notice);
@@ -83,7 +84,12 @@ void DictionaryWordSelectActivity::performLookup() {
       requestUpdate();
       return;
     }
-    activity->enableLookup(dict, lookupText);
+    if (readerTitle.empty()) {
+      activity->enableLookup(dict, lookupText);
+    } else {
+      RenderLock lock;
+      activity->setReaderBackdrop(std::move(page), marginLeft, marginTop, readerTitle, dictionaryName);
+    }
     if (source) {
       source->purpose = translate ? vocabulary::Purpose::Language : vocabulary::Purpose::Vocabulary;
       if (!vocabulary::copy(source->surface, sizeof(source->surface), lookupText.c_str())) source->surface[0] = 0;
@@ -161,8 +167,13 @@ void DictionaryWordSelectActivity::render(RenderLock&&) {
   scope.endScanAndPrewarm();
   if (page) page->render(renderer, fontId, marginLeft, marginTop);
 
+  if (!readerTitle.empty()) hellosticky::stationery::header(renderer, readerTitle.c_str(), nullptr, false);
   if (popup != Popup::None) {
-    GUI.drawPopup(renderer, I18N.get(popupMsg));
+    const char* message = I18N.get(popupMsg);
+    if (!readerTitle.empty() && popup == Popup::NotFound) message = "No definition found";
+    if (!readerTitle.empty() && popup == Popup::Error && !dictOpenOk)
+      message = "Ask a parent to set up a dictionary";
+    GUI.drawPopup(renderer, message);
     return;
   }
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);

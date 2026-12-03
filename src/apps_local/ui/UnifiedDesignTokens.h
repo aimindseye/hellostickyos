@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cstdint>
 
+#include "../../hellosticky/stationery_tokens.h"
 #include "../../../lib/GfxRenderer/ChromeRegion.h"
 
 namespace cds {
@@ -82,7 +83,7 @@ constexpr uint8_t kStrokeHeavy    = 4;  // Heavy: back arrow strokes, emphasis f
 // ============================================================================
 
 constexpr uint8_t kRadiusNone    = 0;  // Sharp corners (Classic / Dark chrome)
-constexpr uint8_t kRadiusControl = 6;  // Rounded controls (Light chrome buttons/pills)
+constexpr uint8_t kRadiusControl = hellosticky::stationery::cornerRadius;  // Rounded controls (Light chrome buttons/pills)
 constexpr uint8_t kRadiusCard    = 8;  // Rounded cards & dialog frames (Light chrome)
 
 // Returns appropriate corner radius based on active theme
@@ -187,6 +188,7 @@ inline fui::StyleSet buttonStyles(const bool light = chrome::lightHeader) {
   s.active = s.selected;
 
   // Disabled state: dithered border and text
+  if (light) hellosticky::stationery::outlinedSelection(s);
   s.disabled = s.normal;
   s.disabled.border = ditherDark;
   s.disabled.foreground = ditherDark;
@@ -201,7 +203,7 @@ inline fui::StyleSet listRowStyles(const bool light = chrome::lightHeader) {
   s.normal.foreground = ink;
   s.normal.border = ink;
   s.normal.borderWidth = kStrokeHairline;
-  s.normal.radius = light ? cornerRadius(4) : kRadiusNone;
+  s.normal.radius = light ? kRadiusControl : kRadiusNone;
 
   // Match the button focus treatment in both themes. A thin outline or the
   // normal row separator is too easy to lose on an e-ink partial refresh.
@@ -211,6 +213,7 @@ inline fui::StyleSet listRowStyles(const bool light = chrome::lightHeader) {
   s.focused = s.selected;
   s.active = s.selected;
 
+  if (light) hellosticky::stationery::outlinedSelection(s);
   s.disabled = s.normal;
   s.disabled.foreground = ditherDark;
   return s;

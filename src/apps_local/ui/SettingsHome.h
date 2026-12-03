@@ -26,7 +26,7 @@ inline void homeRow(int i, freeink::ui::ListItem& item) {
                                      StrId::STR_SETTINGS_CONTROLS_HELP, StrId::STR_SETTINGS_LIBRARY_HELP,
                                      StrId::STR_SETTINGS_NETWORK_HELP,  StrId::STR_SETTINGS_SYSTEM_HELP,
                                      StrId::STR_SETTINGS_DEVICE_HELP,   StrId::STR_HOME_THEME_LABEL};
-    item.subtitle = I18N.get(help[i]);
+    item.subtitle = (i == 4) ? "Wi-Fi" : (i == 6) ? "About" : I18N.get(help[i]);
     if (chrome::lightHeader) item.value = nullptr;
   }
   item.actionValue = i;

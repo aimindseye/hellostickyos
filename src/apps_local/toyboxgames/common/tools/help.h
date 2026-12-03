@@ -9,10 +9,12 @@
 // show again" would be a door that locks behind you, and nobody would dare
 // press it.
 #pragma once
+#include <algorithm>
 #include <string.h>
 #include "../chrome.h"
 #include "decor.h"
 #include "tool_icons.h"
+#include "tools_draw.h"
 #include "tools_ui.h"
 
 namespace help {
@@ -39,13 +41,13 @@ inline void keyFor(const char* game, char* out, size_t n) {
   snprintf(out, n, "h_%s", game);
 }
 
-inline bool suppressed(Preferences& p, const char* game) {
+inline bool suppressed(ToyboxSdPreferences& p, const char* game) {
   char k[16];
   keyFor(game, k, sizeof(k));
   return p.getBool(k, false);
 }
 
-inline void suppress(Preferences& p, const char* game) {
+inline void suppress(ToyboxSdPreferences& p, const char* game) {
   char k[16];
   keyFor(game, k, sizeof(k));
   p.putBool(k, true);
@@ -64,7 +66,7 @@ inline void footer(ToolsCanvas& c, const TRect& ok, const TRect& sw, const char*
   // face "More > How to play brings this back" reached under it; the place to
   // look is the part worth keeping.
   const int room = sx - 12 - (sw.x + 20);
-  c.textClipped(sw.x + 20, sw.y + 12, room, "Don't show this again", TS_MED, true);
+  c.textClipped(sw.x + 20, sw.y + 12, room, "Skip next time", TS_MED, true);
   char back[64];
   snprintf(back, sizeof(back), "%s", way_back);
   if (c.textWidth(back, TS_SMALL) > room) {
@@ -76,7 +78,8 @@ inline void footer(ToolsCanvas& c, const TRect& ok, const TRect& sw, const char*
   else c.drawRect(sx, sy, 68, 34, 2, true);
   c.fillRect(g_never ? sx + 68 - 32 : sx + 4, sy + 4, 28, 26, !g_never);
   c.fillRect(sw.x + 20, sw.y + sw.h - 1, (sw.w < W ? sw.w : W) - 40, 1, true);
-  c.button(ok.x, ok.y, ok.w, ok.h, label, true, TS_LARGE);
+  tdraw::fillRound(c, ok.x, ok.y, ok.w, ok.h, 12, true);
+  c.textInBox(ok.x, ok.y, ok.w, ok.h, label, TS_LARGE, false, true);
 }
 inline const char* okLabel(const char* heading) {
   return strcmp(heading, "HOW TO PLAY") == 0 ? "Play" : "Got it";
@@ -164,12 +167,18 @@ inline void renderWide(ToolsCanvas& c, const Text& t, const char* heading, const
   // Rules at the large size, spread over the room down to the switch row and
   // centred in it, the emblem centred beside them.
   const int top = TOP + c.textHeight(TS_LARGE) + 10, bottom = NEVER_WIDE.y - 8;
-  int LINE = lines > 0 ? (bottom - top) / lines : 34;
-  if (LINE > 40) LINE = 40;
-  if (LINE < 30) LINE = 30;
-  const TSize ts = LINE >= 34 ? TS_LARGE : TS_MED;
-  int y = top + (bottom - top - lines * LINE) / 2;
-  if (y < top) y = top;
+  constexpr int paragraphGap = 8;
+  const int x = t.icon >= 0 ? 190 : 20;
+  const int width = c.width() - x - 20;
+  int gaps = 0;
+  bool fitsWidth = true;
+  for (int i = 0; i < lines; ++i) {
+    if (!t.lines[i][0]) ++gaps;
+    if (c.textWidth(t.lines[i], TS_MED) > width) fitsWidth = false;
+  }
+  const auto height = [&](TSize size) { return (lines - gaps) * c.textHeight(size) + gaps * paragraphGap; };
+  const TSize ts = fitsWidth && height(TS_MED) <= bottom - top ? TS_MED : TS_SMALL;
+  int y = top + std::max(0, (bottom - top - height(ts)) / 2);
   if (t.icon >= 0) {
     const int iy = top + (bottom - top) / 2;
     if (t.game)
@@ -178,8 +187,12 @@ inline void renderWide(ToolsCanvas& c, const Text& t, const char* heading, const
       ticons::draw(c, t.icon, 30 + ICON / 2, iy, ICON);
   }
   for (int i = 0; i < lines; i++) {
-    if (t.lines[i][0]) c.text(t.icon >= 0 ? 190 : 20, y, t.lines[i], ts, true);
-    y += LINE;
+    if (t.lines[i][0]) {
+      c.textClipped(x, y, width, t.lines[i], ts, true);
+      y += c.textHeight(ts);
+    } else {
+      y += paragraphGap;
+    }
   }
   footer(c, OK_WIDE, NEVER_WIDE, okLabel(heading), way_back);
 }

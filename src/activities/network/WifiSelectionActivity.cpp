@@ -1,5 +1,7 @@
 #include "WifiSelectionActivity.h"
 
+#include <BoardConfig.h>
+
 #include <GfxRenderer.h>
 #include <HalClock.h>
 #include <I18n.h>
@@ -22,6 +24,7 @@
 #include "apps_local/ui/PixelMenuTheme.h"
 #include "apps_local/ui/WifiScreens.h"
 #include "components/UITheme.h"
+#include "hellosticky/stationery_shell.h"
 #include "fontIds.h"
 #include "util/PluginEvents.h"
 
@@ -1005,6 +1008,8 @@ std::string WifiSelectionActivity::getSignalStrengthIndicator(const int32_t rssi
   return "   |";  // Very weak
 }
 
+bool WifiSelectionActivity::drawsOwnStationeryFrame() const { return BoardConfig::isSticky(); }
+
 void WifiSelectionActivity::render(RenderLock&&) {
   // Don't render if we're in a keyboard-entry state - we're just transitioning
   // from the keyboard subactivity back to the main activity
@@ -1015,7 +1020,8 @@ void WifiSelectionActivity::render(RenderLock&&) {
   renderer.clearScreen();
   if (state == WifiSelectionState::NETWORK_LIST || state == WifiSelectionState::PASSWORD_REVIEW ||
       state == WifiSelectionState::NETWORK_DETAILS) {
-    pixelui::drawHeader(renderer, tr(STR_SR_WIFI_TITLE), I18N.getLanguage() != Language::EN, nullptr, true);
+    if (BoardConfig::isSticky()) hellosticky::stationery::mappedCompactHeader(renderer, tr(STR_SR_WIFI_TITLE));
+    else pixelui::drawHeader(renderer, tr(STR_SR_WIFI_TITLE), I18N.getLanguage() != Language::EN, nullptr, true);
     renderUi();
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
@@ -1035,7 +1041,8 @@ void WifiSelectionActivity::render(RenderLock&&) {
   // fork-local seam: the header and the sub-band below it span the panel, as
   // every other screen's do; clipped to the bezel's safe area their rules
   // stopped 3px short of both edges.
-  pixelui::drawHeader(renderer, countStr, I18N.getLanguage() != Language::EN, nullptr, true);
+  if (BoardConfig::isSticky()) hellosticky::stationery::mappedCompactHeader(renderer, countStr);
+  else pixelui::drawHeader(renderer, countStr, I18N.getLanguage() != Language::EN, nullptr, true);
   // Why the remembered network failed, on the screen the user is actually
   // handed. Auto-connect returns to the list rather than to CONNECTION_FAILED,
   // so this line is the only place the reason is ever visible -- the log line
