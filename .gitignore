@@ -107,6 +107,7 @@ dist/
 .env
 .env.*
 !.env.example
+/ref
 
 # Local instructions and private publication notes.
 **/.agents/

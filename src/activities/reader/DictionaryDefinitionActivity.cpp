@@ -1,5 +1,7 @@
 #include "DictionaryDefinitionActivity.h"
 
+#include "hellosticky/stationery_shell.h"
+
 #include <Epub/htmlEntities.h>
 #include <FontCacheManager.h>
 #include <GfxRenderer.h>
@@ -183,7 +185,31 @@ void DictionaryDefinitionActivity::onExit() {
   }
 }
 
+namespace {
+int definitionSheetTop(const GfxRenderer& renderer) {
+  const int height = renderer.getScreenHeight();
+  return height - std::clamp(height / 3, 205, 290);
+}
+
+hellosticky::bento::Box definitionPageButton(int width, int height, bool next) {
+  return {next ? width - 138 : 54, height - 104, 84, 40};
+}
+}  // namespace
+
+void DictionaryDefinitionActivity::setReaderBackdrop(std::unique_ptr<Page> page, int left, int top,
+                                                      std::string title, std::string dictionary) {
+  readerBackdrop = std::move(page);
+  readerLeft = left;
+  readerTop = top;
+  readerTitle = std::move(title);
+  readerDictionary = std::move(dictionary);
+}
+
 DictionaryDefinitionActivity::BodyArea DictionaryDefinitionActivity::bodyArea() const {
+  if (!readerTitle.empty()) {
+    const int top = definitionSheetTop(renderer) + 69;
+    return {54, top, renderer.getScreenWidth() - 108, renderer.getScreenHeight() - top - 108};
+  }
   const auto body = dictionaryui::layout(uiTarget.deviceContext(), lookupDictionary != nullptr).body;
   return {body.x, body.y, body.width, body.height};
 }
@@ -327,7 +353,31 @@ void DictionaryDefinitionActivity::wrapText() {
   currentPage = 0;
 }
 
+void DictionaryDefinitionActivity::loopReaderDefinition() {
+  if (!surfaceRevealed()) return;
+  using Button = MappedInputManager::Button;
+  const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
+  int x = 0, y = 0;
+  const bool tapped = mappedInput.wasScreenTapped(x, y);
+  const hellosticky::bento::Box done{width - 128, definitionSheetTop(renderer) + 12, 74, 44};
+  if (mappedInput.wasReleased(Button::Back) || mappedInput.wasReleased(Button::Confirm) ||
+      (tapped && (done.contains(x, y) || y < definitionSheetTop(renderer)))) {
+    finish();
+    return;
+  }
+  RenderLock lock;
+  const auto swipe = mappedInput.wasSwipe();
+  if (mappedInput.wasReleased(Button::Down) || swipe == MappedInputManager::SwipeDir::Left ||
+      (tapped && definitionPageButton(width, height, true).contains(x, y))) turnPage(1);
+  if (mappedInput.wasReleased(Button::Up) || swipe == MappedInputManager::SwipeDir::Right ||
+      (tapped && definitionPageButton(width, height, false).contains(x, y))) turnPage(-1);
+}
+
 void DictionaryDefinitionActivity::loop() {
+  if (!readerTitle.empty()) {
+    loopReaderDefinition();
+    return;
+  }
   if (navigation != Navigation::None) {
     navigateDefinition();
     return;
@@ -426,8 +476,44 @@ void DictionaryDefinitionActivity::drawBody(const int fontId, const int x, const
   }
 }
 
+void DictionaryDefinitionActivity::renderReaderDefinition() {
+  namespace paper = hellosticky::stationery;
+  const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
+  const int top = definitionSheetTop(renderer);
+  const auto body = bodyArea();
+  auto scope = renderer.getFontCacheManager()->createPrewarmScope();
+  if (readerBackdrop) readerBackdrop->render(renderer, SETTINGS.getReaderFontId(), readerLeft, readerTop);
+  drawBody(definitionFontId, body.x, body.y);
+  scope.endScanAndPrewarm();
+  const auto previousClip = renderer.getClipRect();
+  renderer.setClipRect(paper::contentInset, readerTop, width - 2 * paper::contentInset, top - readerTop);
+  if (readerBackdrop) readerBackdrop->render(renderer, SETTINGS.getReaderFontId(), readerLeft, readerTop);
+  renderer.setClipRect(previousClip[0], previousClip[1], previousClip[2], previousClip[3]);
+  paper::header(renderer, readerTitle.c_str(), nullptr, false);
+
+  renderer.fillRoundedRect(36, top, width - 72, height - top - 36, 12, Color::White);
+  renderer.drawRoundedRect(36, top, width - 72, height - top - 36, 2, 12, true);
+  const auto title = renderer.truncatedText(paper::titleFont, headword.c_str(), width - 192, EpdFontFamily::BOLD);
+  renderer.drawText(paper::titleFont, 54, top + 19, title.c_str(), true, EpdFontFamily::BOLD);
+  paper::button(renderer, {width - 128, top + 12, 74, 44}, "Done");
+  drawBody(definitionFontId, body.x, body.y);
+  const auto dictionary = renderer.truncatedText(UI_10_FONT_ID, ("Dictionary · " + readerDictionary).c_str(),
+                                                 width - 116);
+  renderer.drawText(UI_10_FONT_ID, 54, height - 61, dictionary.c_str());
+  if (totalPages > 1) {
+    if (currentPage > 0) paper::button(renderer, definitionPageButton(width, height, false), "‹ Prev");
+    if (currentPage + 1 < totalPages)
+      paper::button(renderer, definitionPageButton(width, height, true), "Next ›");
+  }
+  renderer.displayBuffer();
+}
+
 void DictionaryDefinitionActivity::render(RenderLock&&) {
   renderer.clearScreen();
+  if (!readerTitle.empty()) {
+    renderReaderDefinition();
+    return;
+  }
 
   // Body: two-pass draw inside a prewarm scope (same pattern as the reader's
   // renderContents) so SD-card font glyphs load from SD in one batch instead

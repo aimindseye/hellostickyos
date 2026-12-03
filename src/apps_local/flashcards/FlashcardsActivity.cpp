@@ -1,5 +1,7 @@
 #include "FlashcardsActivity.h"
 
+#include <BoardConfig.h>
+
 #include <FsHelpers.h>
 #include <I18n.h>
 #include <Logging.h>
@@ -10,6 +12,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "hellosticky/sd_paths.h"
 #include "../Shelf.h"
 #include "../study/StudyActivity.h"
 #include "../ui/Dashboard.h"
@@ -17,6 +20,7 @@
 #include "../ui/PixelMenuTheme.h"
 #include "FlashHistoryActivity.h"
 #include "FlashSettingsActivity.h"
+#include "hellosticky/stationery_shell.h"
 #include "components/SideButtonNavigation.h"
 #include "components/icons/listIcons.h"
 extern SdCardFontSystem sdFontSystem;
@@ -35,10 +39,27 @@ std::unique_ptr<Activity> FlashcardsActivity::create(GfxRenderer& r, MappedInput
   if (!app) LOG_ERR("FLASH", "OOM: %u bytes", unsigned(sizeof(FlashcardsActivity)));
   return app;
 }
+bool FlashcardsActivity::drawsOwnStationeryFrame() const { return BoardConfig::isSticky(); }
+
+bool FlashcardsActivity::visible(const flashcards::DeckInfo& deck) const {
+  return !BoardConfig::isSticky() || !today || (!deck.folder && deck.ready && deck.due + deck.fresh > 0);
+}
+
+int FlashcardsActivity::visibleCount() const {
+  return std::count_if(entries.begin(), entries.end(), [this](const auto& deck) { return visible(deck); });
+}
+
+int FlashcardsActivity::visibleIndex(int row) const {
+  if (row < 0) return -1;
+  for (size_t n = 0; n < entries.size(); ++n) {
+    if (visible(entries[n]) && row-- == 0) return n;
+  }
+  return -1;
+}
+
 void FlashcardsActivity::onEnter() {
   sdFontSystem.ensureBundledFonts(renderer);
   Activity::onEnter();
-  if (!Storage.exists("/FLASHCARDS") && Storage.exists("/flashcards")) path = "/flashcards";
   path.reserve(512);
   selectedPath.reserve(512);
   entries.reserve(128);
@@ -98,7 +119,7 @@ void FlashcardsActivity::onBackButton() {
       scan();
       return;
     case View::Browse:
-      if (path != "/FLASHCARDS" && path != "/flashcards") {
+      if (path != hellosticky::sd::decks()) {
         path.resize(path.rfind('/'));
         scan();
       } else
@@ -181,6 +202,16 @@ bool FlashcardsActivity::prepare() {
   return true;
 }
 bool FlashcardsActivity::handleCustomInput() {
+  if (BoardConfig::isSticky() && interactionsReady && surfaceRevealed()) {
+    namespace paper = hellosticky::stationery;
+    int x = 0, y = 0;
+    if (mappedInput.wasScreenTapped(x, y) && paper::homeBox(renderer.getScreenWidth()).contains(x, y)) {
+      importer.reset();
+      view = View::Browse;
+      activityManager.goHome();
+      return true;
+    }
+  }
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     onBackButton();
     return true;
@@ -206,8 +237,8 @@ bool FlashcardsActivity::handleCustomInput() {
         helpPage = std::clamp(helpPage + direction, 0, 1);
       else
         page = std::clamp(page + direction, 0,
-                          std::max(0, (int(entries.size()) - 1) /
-                                          flashui::libraryCapacity(toybox::makeTarget(renderer).deviceContext())));
+                          std::max(0, (visibleCount() - 1) /
+                                          flashui::libraryCapacity(toybox::makeTarget(renderer).deviceContext(), BoardConfig::isSticky())));
       requestUpdate();
       return true;
     }
@@ -219,11 +250,20 @@ bool FlashcardsActivity::handleCustomInput() {
     input.touchX = x;
     input.touchY = y;
     const auto event = sidebuttons::route(interactions, input, mappedInput, *this);
-    if (event.action == flashui::Settings) {
+    if (event.action == flashui::Tab && BoardConfig::isSticky()) {
+      today = event.value == 0;
+      page = 0;
+      if (today && path != hellosticky::sd::decks()) {
+        path = hellosticky::sd::decks();
+        scan();
+      }
+      requestUpdate();
+    } else if (event.action == flashui::Settings && !BoardConfig::isSticky()) {
       auto child = FlashSettingsActivity::create(renderer, mappedInput);
       if (child) startActivityForResult(std::move(child), [this](const ActivityResult&) { requestUpdate(); });
     } else if (event.action == flashui::OpenDeck)
-      activateIndex(page * flashui::libraryCapacity(toybox::makeTarget(renderer).deviceContext()) + event.value);
+      activateIndex(visibleIndex(page * flashui::libraryCapacity(toybox::makeTarget(renderer).deviceContext(),
+                                                               BoardConfig::isSticky()) + event.value));
     else if (event.action == flashui::History) {
       auto child = FlashHistoryActivity::create(renderer, mappedInput);
       if (child) startActivityForResult(std::move(child), [this](const ActivityResult&) { scan(); });
@@ -236,8 +276,8 @@ bool FlashcardsActivity::handleCustomInput() {
         helpPage = std::clamp(helpPage + event.value, 0, 1);
       else
         page = std::clamp(page + event.value, 0,
-                          std::max(0, (int(entries.size()) - 1) /
-                                          flashui::libraryCapacity(toybox::makeTarget(renderer).deviceContext())));
+                          std::max(0, (visibleCount() - 1) /
+                                          flashui::libraryCapacity(toybox::makeTarget(renderer).deviceContext(), BoardConfig::isSticky())));
       requestUpdate();
     } else if (event.action == flashui::Back)
       onBackButton();
@@ -253,13 +293,17 @@ bool FlashcardsActivity::handleCustomInput() {
       helpPage = std::clamp(helpPage + delta, 0, 1);
     else
       page = std::clamp(page + delta, 0,
-                        std::max(0, (int(entries.size()) - 1) /
-                                        flashui::libraryCapacity(toybox::makeTarget(renderer).deviceContext())));
+                        std::max(0, (visibleCount() - 1) /
+                                        flashui::libraryCapacity(toybox::makeTarget(renderer).deviceContext(), BoardConfig::isSticky())));
     requestUpdate();
   }
   return true;
 }
 void FlashcardsActivity::render(RenderLock&&) {
+  if (BoardConfig::isSticky()) {
+    HeaderBackTapTarget::clear();
+    HeaderHomeTapTarget::clear();
+  }
   renderer.clearScreen();
   auto target = toybox::makeTarget(renderer);
   pixelui::bindFonts(target, renderer, true);
@@ -272,27 +316,41 @@ void FlashcardsActivity::render(RenderLock&&) {
     target.setFont(4, SMALL_FONT_ID);
     flashui::LibraryModel model;
     model.error = error;
+    model.folder = path.c_str();
     model.totalDecks = entries.size();
-    const int capacity = flashui::libraryCapacity(target.deviceContext());
-    model.pages = std::max(1, (int(entries.size()) + capacity - 1) / capacity);
+    const int capacity = flashui::libraryCapacity(target.deviceContext(), BoardConfig::isSticky());
+    model.pages = std::max(1, (visibleCount() + capacity - 1) / capacity);
     page = std::clamp(page, 0, model.pages - 1);
     model.page = page;
     for (const auto& d : entries) model.today += d.due + d.fresh;
-    for (int n = page * capacity; n < int(entries.size()) && n < page * capacity + capacity; ++n) {
-      const auto& d = entries[n];
+    for (int n = page * capacity; n < page * capacity + capacity; ++n) {
+      const auto at = visibleIndex(n);
+      if (at < 0) break;
+      const auto& d = entries[at];
       deckRows[model.count++] = {d.name.c_str(), d.total, d.due, d.fresh, d.ready, d.folder};
     }
     model.rows = deckRows;
-    flashui::library(screen, model);
-  } else if (view == View::Help)
+    if (BoardConfig::isSticky()) {
+      const bool inFolder = path != hellosticky::sd::decks();
+      hellosticky::stationery::header(renderer, "Study", inFolder ? "‹ Decks" : nullptr);
+      flashui::stickyLibrary(screen, model, today, inFolder);
+    } else
+      flashui::library(screen, model);
+  } else if (view == View::Help) {
     flashui::help(screen, helpPage);
-  else {
-    pixelui::begin(screen);
-    pixelui::Header h;
-    h.title = tr(STR_FLASHCARDS_APP);
-    h.back = true;
-    pixelui::header(screen, h);
-    backui::publish(true, pixelui::geometry(screen.device()).back);
+    if (BoardConfig::isSticky()) hellosticky::stationery::mappedCompactHeader(renderer, "Study help", "‹ Decks");
+  } else {
+    if (BoardConfig::isSticky()) {
+      hellosticky::stationery::header(renderer, "Study", "‹ Decks");
+      flashui::stickyHeader(screen, true);
+    } else {
+      pixelui::begin(screen);
+      pixelui::Header h;
+      h.title = tr(STR_FLASHCARDS_APP);
+      h.back = true;
+      pixelui::header(screen, h);
+      backui::publish(true, pixelui::geometry(screen.device()).back);
+    }
     const auto body = screen.body();
     if (view == View::Prepare || view == View::Import) {
       flashui::importing(screen, importUi);

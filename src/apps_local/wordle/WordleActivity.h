@@ -1,6 +1,7 @@
 #pragma once
+#include <vector>
+#include <string>
 #include "../../activities/Activity.h"
-#include "../../activities/util/EmbeddedKeyboard.h"
 #include "LocalWordle.h"
 #include "WordleScreens.h"
 class WordleActivity final : public Activity {
@@ -11,23 +12,21 @@ class WordleActivity final : public Activity {
   void onExit() override;
   void prepareForSleep() override;
   void loop() override;
+  bool drawsOwnStationeryFrame() const override;
   void render(RenderLock&&) override;
 
  private:
-  enum class View : uint8_t { Menu, Game, HowTo, Lengths, ConfirmNew };
+  std::vector<std::string> vocabulary;
+  enum class View : uint8_t { Menu, Game, HowTo };
   void save();
-  void play(bool replace = false);
+  void play();
   void submit();
-  EmbeddedKeyboard keyboard;
-  wordle::NativeWordle native;
-  bool localized = false;
   localwordle::State state;
   localwordle::Store store;
   wordleui::Work work;
   wordleui::KeyboardLayout keys;
   toybox::Interactions interactions;
   View view = View::Menu;
-  int pendingLetters = 5;
   const char* message = nullptr;
   uint32_t lastSave = 0;
   bool ready = false, dirty = false, saveFailed = false;

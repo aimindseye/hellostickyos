@@ -42,35 +42,31 @@ class FontScope {
   fui::GfxRendererTarget& target;
 };
 
+inline void drawHeader(GfxRenderer& renderer, Header model, fui::Rect* mark = nullptr,
+                       fui::Rect* secondaryMark = nullptr) {
+  auto target = toybox::makeTarget(renderer);
+  bindFonts(target, renderer);
+  const auto status = toybox::headerStatus(renderer);
+  model.clockText = status.clock[0] ? status.clock : nullptr;
+  model.battery = status.percent;
+  model.charging = status.charging;
+  model.showPercent = status.showPercent;
+  model.wifi = status.wifi;
+  model.bluetooth = status.bluetooth;
+  model.compactBattery = true;
+  model.compactPercent = true;
+  header(target, target.deviceContext(), model, mark, secondaryMark);
+}
+
 inline void drawHeader(GfxRenderer& renderer, const char* title, bool unicode = false, const char* subtitle = nullptr,
                        bool regularTitle = false, bool homeBattery = false) {
-  auto target = toybox::makeTarget(renderer);
-  bindFonts(target, renderer, unicode);
+  (void)unicode;  // The shared Noto bindings provide Unicode fallback for all headers.
   Header model;
   model.title = title;
   model.regularTitle = regularTitle;
   model.homeBattery = homeBattery && !chrome::lightHeader;
   model.rightLabel = subtitle;
   model.back = BoardConfig::hasTouch();
-  // Reuse GUI's battery visibility/charging contract without its version slot.
-  // Chrome runs on the shared render task; reuse its large SDK descriptor.
-  static fui::HeaderProps status;
-  status.status.battery.label = nullptr;
-  GUI.applyHeaderStatus(renderer, status);
-  static char clock[10];
-  clock[0] = 0;
-  if (SETTINGS.clockShowInHeader && halClock.formatTime(clock, sizeof(clock), SETTINGS.clockFormat == 1))
-    model.clockText = clock;
-  model.battery = status.status.battery.percent;
-  model.charging = status.status.battery.charging;
-  model.showPercent = status.status.battery.label != nullptr;
-  model.wifi = status.status.showWifi;
-  model.bluetooth = status.status.showBluetooth;
-  header(target, target.deviceContext(), model);
-  const auto back = geometry(target.deviceContext()).back;
-  if (model.back)
-    HeaderBackTapTarget::set(back.x, back.y, back.width, back.height);
-  else
-    HeaderBackTapTarget::clear();
+  drawHeader(renderer, model);
 }
 }  // namespace pixelui

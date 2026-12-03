@@ -22,11 +22,11 @@ VoiceRecorder::~VoiceRecorder() {
 bool VoiceRecorder::begin() {
   if (pcmBuffer_) return true;
 
-  // Try allocating full 60s in PSRAM (approx 1.92 MB)
+  // Try allocating full 180s in PSRAM (approx 5.76 MB)
   bufferCapacitySamples_ = kMaxSamples;
   pcmBuffer_ = static_cast<int16_t*>(heap_caps_malloc(kMaxBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
   if (!pcmBuffer_) {
-    LOG_INF("VOICE", "Could not allocate 60s in PSRAM, falling back to 30s");
+    LOG_INF("VOICE", "Could not allocate 180s in PSRAM, falling back to 30s");
     bufferCapacitySamples_ = kSampleRate * 30;
     pcmBuffer_ = static_cast<int16_t*>(
         heap_caps_malloc(bufferCapacitySamples_ * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));

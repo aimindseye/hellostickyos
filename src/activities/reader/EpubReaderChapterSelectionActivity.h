@@ -32,6 +32,8 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
   // Back cancels with a result and Confirm activates on RELEASE here, and a
   // missing epub swallows everything past Back.
   bool handleButtons() override;
+  bool handleCustomInput() override;
+  bool drawsOwnStationeryFrame() const override;
   // Use the same single-row header as the reader's other full-screen controls.
   void drawChrome() override;
 

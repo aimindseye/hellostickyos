@@ -1,5 +1,7 @@
 #include "ConnectFourActivity.h"
 
+#include "hellosticky/hk_game_ui.h"
+
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
@@ -192,9 +194,12 @@ uint32_t ConnectFourActivity::surfaceMeaning() const {
   return paintclock::mixMeaning(withScreen, static_cast<uint32_t>(c4::phaseFor(c4::over(game), game.turn == seat)));
 }
 
+bool ConnectFourActivity::drawsOwnStationeryFrame() const { return BoardConfig::isSticky(); }
+
 void ConnectFourActivity::loop() {
   namespace fui = freeink::ui;
 
+  if (surfaceRevealed() && hellosticky::gameui::homeTapped(renderer, mappedInput)) return;
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     if (c4::leavesApp(screen)) {
       shelf::leave(renderer, mappedInput);
@@ -414,5 +419,6 @@ void ConnectFourActivity::render(RenderLock&&) {
 
   const auto labels = mappedInput.mapLabels(tr(STR_QUEST_BACK), "", "", "");
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  if (BoardConfig::isSticky()) hellosticky::gameui::drawCompactGameHeader(renderer, "Connect Four");
   renderer.displayBuffer();
 }

@@ -1,5 +1,7 @@
 #include "BookSearchActivity.h"
 
+#include <BoardConfig.h>
+
 #include <Memory.h>
 #include <Txt.h>
 
@@ -8,6 +10,7 @@
 
 #include "../../activities/util/KeyboardEntryActivity.h"
 #include "../ui/PixelMenuTheme.h"
+#include "hellosticky/stationery_shell.h"
 namespace fui = freeink::ui;
 BookSearchActivity::SearchStream::~SearchStream() {
   if (parser) XML_ParserFree(parser);
@@ -230,7 +233,10 @@ void BookSearchActivity::loop() {
   if (stream.after >= 48 || stream.failed || status != ZipEntryReader::Status::Ok)
     completeChapter(status != ZipEntryReader::Status::Error);
 }
-void BookSearchActivity::drawChrome() { pixelui::drawHeader(renderer, headerTitle(), true); }
+void BookSearchActivity::drawChrome() {
+  if (BoardConfig::isSticky()) hellosticky::stationery::mappedCompactHeader(renderer, headerTitle(), "‹ Book");
+  else pixelui::drawHeader(renderer, headerTitle(), true);
+}
 void BookSearchActivity::provide(void* context, uint16_t index, fui::ListItem& item) {
   auto& s = *static_cast<BookSearchActivity*>(context);
   item = {};

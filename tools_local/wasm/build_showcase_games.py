@@ -8,8 +8,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCES = ["chess/puzzles/ChessPuzzleCore.cpp", "chess/puzzles/ChessPuzzleData.cpp",
-           "chess/ChessCore.cpp", "chess/ChessEngine.cpp", "picross/PicrossCore.cpp",
+SOURCES = ["picross/PicrossCore.cpp",
            "carnivoro/CarnivoroCore.cpp", "wordle/LocalWordle.cpp", "wordle/WordleCore.cpp",
            "game2048/Game2048Core.cpp", "game2048/Game2048Codec.cpp", "pomodoro/PomodoroCore.cpp",
            "intercept/InterceptCore.cpp", "intercept/InterceptData.cpp", "reading/ReadingStatsCore.cpp"]

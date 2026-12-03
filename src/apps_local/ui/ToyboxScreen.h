@@ -1,4 +1,5 @@
 #pragma once
+#include "hellosticky/stationery_tokens.h"
 #include "../../../lib/GfxRenderer/ChromeRegion.h"
 
 // Toybox screens, the way the SDK intends them to be written.
@@ -293,10 +294,14 @@ inline void headerBand(Screen& screen, const freeink::ui::HeaderProps& props) {
   auto band = screen.takeTop(screen.theme().headerHeight, kBandRuleGap + kRule);
   if (screen.device().height > screen.device().width)
     band.height = screen.frame().safeRect().y + kMenuHeaderVisibleHeight;
-  chrome::headerHeight = band.bottom();
+  hellosticky::stationery::publishHeader(band.bottom());
   const int16_t safeTop = screen.frame().safeRect().y;
   const int16_t inkTop = band.y > safeTop ? band.y : safeTop;
-  const fui::StyleSet& styles = props.styles.unset() ? screen.theme().popup : props.styles;
+  auto styles = props.styles.unset() ? screen.theme().popup : props.styles;
+  if (chrome::lightHeader) {
+    styles.normal.background = hellosticky::stationery::paper;
+    styles.normal.foreground = hellosticky::stationery::ink;
+  }
   // Paint first, ink second: header() fills its own rect in the same colour, so
   // the two agree wherever they overlap. Square and borderless, which every
   // band in this fork is (popup radius 0, headerUnderline 0): a rounded or
@@ -316,6 +321,7 @@ inline void headerBand(Screen& screen, const freeink::ui::HeaderProps& props) {
                            static_cast<int16_t>(band.bottom() - inkTop));
 
   fui::HeaderProps fitted = props;
+  fitted.styles = styles;
   const bool ownBack = screen.device().hasTouch && !props.leadingIcon && !props.leadingIconAsset;
   const auto back = backui::rect(screen.device(), band);
   if (ownBack) fitted.leftReserve += backui::kReserve;
@@ -342,12 +348,16 @@ inline void headerBand(Screen& screen, const freeink::ui::HeaderProps& props) {
   if (fui::textStyleUnset(fitted.trailingText)) fitted.trailingText = screen.theme().bodyText;
   if (fitted.sidePadding < 0) fitted.sidePadding = screen.theme().headerSidePadding;
   if (fitted.titleText.font == kDisplayFont) fitted.titleText.font = kUiFont;
+  if (chrome::lightHeader) {
+    fitted.titleText.bold = true;
+    fitted.titleText.color = fitted.subtitleText.color = fitted.trailingText.color = fui::Color::Black;
+  }
   const fui::TextStyle asked = fitted.titleText;
   std::string title =
       fittedTitle(screen.target(), fitted.title, headerTitleWidth(screen, ink, fitted), fitted.titleText);
   fui::TextStyle clockStyle;
   clockStyle.font = fui::HEADER_CLOCK_FONT;
-  clockStyle.color = fui::Color::White;
+  clockStyle.color = cds::headerForeground();
   const int titleWidth = screen.target().measureText(fitted.titleText.font, title.c_str(), fitted.titleText).width;
   const int clockSpace = std::max(0, headerTitleWidth(screen, ink, fitted) - titleWidth - 14);
   const auto clock =
@@ -399,6 +409,7 @@ inline void headerBand(Screen& screen, const freeink::ui::HeaderProps& props) {
 
   screen.header(fitted, titleRect);
   if (ownBack) backui::paint(screen.target(), back);
+  hellosticky::stationery::headerRule(screen.target(), band, chrome::lightHeader);
   const auto& battery = screen.headerStatus();
   if (!clock.empty()) screen.target().text(clock, battery.clock, clockStyle);
   if (battery.percent >= 0) {

@@ -21,6 +21,7 @@
 #include <limits>
 #include <string>
 
+#include "hellosticky/stationery_frame.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "SdCardFontSystem.h"
@@ -33,6 +34,8 @@
 #include "apps_local/ui/PixelMenuTheme.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "hellosticky/hk_screens.h"
+#include "hellosticky/hk_study_tutor.h"
 #include "images/Logo120.h"
 #include "images/MoonIcon.h"
 #include "util/InterfaceThemeStyle.h"
@@ -721,7 +724,10 @@ void SleepActivity::renderCustomSleepScreen() const {
     }
   }
 
-  renderDefaultSleepScreen();
+  hellosticky::screens::renderSleep(renderer);
+  hellosticky::applyStationeryChrome(renderer, true);
+  drawClimateOverlay();
+  renderer.displayBuffer(kSleepClean);
 }
 
 // Sleep screens paint with a single HALF refresh (stock parity): the OEM X4
@@ -729,6 +735,12 @@ void SleepActivity::renderCustomSleepScreen() const {
 // sequence, used once for the sleep image. It never runs the multi-flash GC
 // waveform (0xF7) that FULL_REFRESH selects (#2471's blinking complaint).
 void SleepActivity::renderDefaultSleepScreen() const {
+  hellosticky::screens::renderSleep(renderer);
+  hellosticky::stationery::drawSleepBentoFrame(renderer);
+  hellosticky::stationery::drawStandbyClock(renderer);
+  drawClimateOverlay();
+  renderer.displayBuffer(kSleepClean);
+  return;
   const auto pageWidth = renderer.getScreenWidth();
   const auto pageHeight = renderer.getScreenHeight();
 

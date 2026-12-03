@@ -1,5 +1,6 @@
 #include "CrossPointWebServerActivity.h"
 
+#include <BoardConfig.h>
 #include <DNSServer.h>
 #include <ESPmDNS.h>
 #include <FontCacheManager.h>
@@ -21,6 +22,7 @@
 #include "apps_local/ui/PixelMenuTheme.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "hellosticky/stationery_shell.h"
 #include "util/DeviceHostname.h"
 #include "util/PluginEvents.h"
 #include "util/QrUtils.h"
@@ -103,7 +105,7 @@ void CrossPointWebServerActivity::onEnter() {
   startActivityForResult(std::make_unique<NetworkModeSelectionActivity>(renderer, mappedInput),
                          [this](const ActivityResult& result) {
                            if (result.isCancelled) {
-                             onGoHome();
+                             finish();
                            } else {
                              onNetworkModeSelected(std::get<NetworkModeResult>(result.data).mode);
                            }
@@ -202,7 +204,7 @@ void CrossPointWebServerActivity::onNetworkModeSelected(const NetworkMode mode) 
           startActivityForResult(std::make_unique<NetworkModeSelectionActivity>(renderer, mappedInput),
                                  [this](const ActivityResult& result) {
                                    if (result.isCancelled) {
-                                     onGoHome();
+                                     finish();
                                    } else {
                                      onNetworkModeSelected(std::get<NetworkModeResult>(result.data).mode);
                                    }
@@ -254,7 +256,7 @@ void CrossPointWebServerActivity::onWifiSelectionComplete(const bool connected) 
     startActivityForResult(std::make_unique<NetworkModeSelectionActivity>(renderer, mappedInput),
                            [this](const ActivityResult& result) {
                              if (result.isCancelled) {
-                               onGoHome();
+                               finish();
                              } else {
                                onNetworkModeSelected(std::get<NetworkModeResult>(result.data).mode);
                              }
@@ -355,9 +357,12 @@ void CrossPointWebServerActivity::startWebServer() {
       delay(6);
       mappedInput.update(true);
     }
-    leaveRequested = leaveRequested || mappedInput.isPressed(MappedInputManager::Button::Back) ||
-                     mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture();
-    return leaveRequested;
+    if (mappedInput.wasHomeGesture()) exitRequest = ExitRequest::Home;
+    if (exitRequest == ExitRequest::None && (mappedInput.isPressed(MappedInputManager::Button::Back) ||
+                                            mappedInput.wasPressed(MappedInputManager::Button::Back))) {
+      exitRequest = ExitRequest::Back;
+    }
+    return exitRequest != ExitRequest::None;
   });
   webServer->begin();
 
@@ -453,8 +458,9 @@ void CrossPointWebServerActivity::loop() {
       constexpr int MAX_ITERATIONS = 500;
       for (int i = 0; i < MAX_ITERATIONS && webServer->isRunning(); i++) {
         webServer->handleClient();
-        if (leaveRequested) {
-          onGoHome();
+        if (exitRequest != ExitRequest::None) {
+          if (exitRequest == ExitRequest::Home) onGoHome();
+          else finish();
           return;
         }
         // Reset watchdog every 32 iterations
@@ -468,8 +474,12 @@ void CrossPointWebServerActivity::loop() {
           mappedInput.update(true);
           // Home remains available now; other configured actions are deferred
           // to the next main-loop pass.
-          if (mappedInput.wasReleased(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture()) {
+          if (mappedInput.wasHomeGesture()) {
             onGoHome();
+            return;
+          }
+          if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+            finish();
             return;
           }
         }
@@ -478,12 +488,18 @@ void CrossPointWebServerActivity::loop() {
     }
 
     // Also check outside the request-processing loop.
-    if (mappedInput.wasReleased(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture()) {
+    if (mappedInput.wasHomeGesture()) {
       onGoHome();
+      return;
+    }
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+      finish();
       return;
     }
   }
 }
+
+bool CrossPointWebServerActivity::drawsOwnStationeryFrame() const { return BoardConfig::isSticky(); }
 
 void CrossPointWebServerActivity::render(RenderLock&&) {
   // Only render our own UI when server is running
@@ -494,14 +510,11 @@ void CrossPointWebServerActivity::render(RenderLock&&) {
     const auto pageWidth = renderer.getScreenWidth();
     const auto pageHeight = renderer.getScreenHeight();
 
-    pixelui::drawHeader(renderer, isApMode ? tr(STR_HOTSPOT_MODE) : tr(STR_FILE_TRANSFER),
-                        I18N.getLanguage() != Language::EN, nullptr);
+    if (!BoardConfig::isSticky())
+      pixelui::drawHeader(renderer, isApMode ? tr(STR_HOTSPOT_MODE) : tr(STR_FILE_TRANSFER),
+                          I18N.getLanguage() != Language::EN, nullptr);
 
     if (state == WebServerActivityState::SERVER_RUNNING) {
-      GUI.drawSubHeader(renderer,
-                        Rect{0, pixelui::geometry(toybox::makeTarget(renderer).deviceContext()).header.bottom() + 4,
-                             pageWidth, metrics.tabBarHeight},
-                        connectedSSID.c_str());
       renderServerRunning();
     } else {
       const auto height = renderer.getLineHeight(UI_10_FONT_ID);
@@ -512,6 +525,11 @@ void CrossPointWebServerActivity::render(RenderLock&&) {
                                        UI_10_FONT_ID, tr(STR_STARTING_HOTSPOT), 2, true, EpdFontFamily::REGULAR,
                                        UITheme::TextVerticalAlignment::TOP);
     }
+    if (BoardConfig::isSticky()) {
+      const bool canLeave = state == WebServerActivityState::SERVER_RUNNING;
+      hellosticky::stationery::mappedCompactHeader(renderer, isApMode ? tr(STR_HOTSPOT_MODE) : tr(STR_FILE_TRANSFER),
+                                                   canLeave ? "‹ Back" : nullptr, canLeave);
+    }
     renderer.displayBuffer();
   }
 }
@@ -520,8 +538,6 @@ void CrossPointWebServerActivity::renderServerRunning() const {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto pageWidth = renderer.getScreenWidth();
 
-  pixelui::drawHeader(renderer, isApMode ? tr(STR_HOTSPOT_MODE) : tr(STR_FILE_TRANSFER),
-                      I18N.getLanguage() != Language::EN, nullptr);
   GUI.drawSubHeader(renderer,
                     Rect{0, pixelui::geometry(toybox::makeTarget(renderer).deviceContext()).header.bottom() + 4,
                          pageWidth, metrics.tabBarHeight},

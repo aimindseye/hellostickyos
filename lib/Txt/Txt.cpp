@@ -18,6 +18,34 @@ bool Txt::isTxtOrMd(std::string_view path) {
   return FsHelpers::hasTxtExtension(path) || FsHelpers::hasMarkdownExtension(path);
 }
 
+std::string Txt::displayTitle(const std::string& filepath) {
+  auto fallback = FsHelpers::getFileNameWithoutExtension(filepath);
+  for (char& c : fallback) if (c == '_') c = ' ';
+  HalFile file;
+  char bytes[513]{};
+  if (!Storage.openFileForRead("TXT", filepath, file)) return utf8ComposeNfc(fallback);
+  const int count = file.read(bytes, sizeof(bytes) - 1);
+  if (count <= 0) return utf8ComposeNfc(fallback);
+  std::string_view start(bytes, count);
+  if (start.starts_with("\xef\xbb\xbf")) start.remove_prefix(3);
+  const auto first = start.find_first_not_of(" \t\r\n");
+  if (first == std::string_view::npos) return utf8ComposeNfc(fallback);
+  start.remove_prefix(first);
+  const auto end = start.find_first_of("\r\n");
+  auto title = start.substr(0, end);
+  if (title.starts_with("Title: ")) {
+    title.remove_prefix(7);
+  } else if (FsHelpers::hasMarkdownExtension(filepath) && title.starts_with("# ")) {
+    title.remove_prefix(2);
+    const auto last = title.find_last_not_of(" #\t");
+    title = last == std::string_view::npos ? std::string_view{} : title.substr(0, last + 1);
+  } else {
+    return utf8ComposeNfc(fallback);
+  }
+  if (title.empty() || title.size() > 96 || title.find('\0') != std::string_view::npos) return utf8ComposeNfc(fallback);
+  return utf8ComposeNfc(std::string(title));
+}
+
 std::string Txt::findCompanionCoverImage(const std::string& filepath) {
   std::string folder = FsHelpers::extractFolderPath(filepath);
 
@@ -196,7 +224,7 @@ bool Txt::buildTxtCache(const std::string& filepath, const std::string& cachePat
     return false;
   }
 
-  std::string title = FsHelpers::getFileNameWithoutExtension(filepath);
+  std::string title = displayTitle(filepath);
   bookMetadataCache->createTocEntry(title, "content.html", "", 0);
 
   if (!bookMetadataCache->endTocPass()) {

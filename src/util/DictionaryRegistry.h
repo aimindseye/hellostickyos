@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-// One StarDict dictionary found under /dictionaries or /.dictionaries: a
+// One StarDict dictionary found under /sd/dicts, /dictionaries or /.dictionaries: a
 // subfolder holding <stem>.idx plus <stem>.dict or <stem>.dict.dz.
 struct DictionaryEntry {
   std::string name;  // subfolder name (shown to the user, stored in settings)
@@ -12,14 +12,14 @@ struct DictionaryEntry {
 
 namespace DictionaryRegistry {
 
-// Scan /dictionaries/*/ and /.dictionaries/*/ for dictionaries. Folders with
+// Scan /sd/dicts/*/, /dictionaries/*/ and /.dictionaries/*/ for dictionaries. Folders with
 // multiple index stems are ambiguous and skipped. Result is sorted
 // case-insensitively by name.
 void discover(std::vector<DictionaryEntry>& out);
 
 // Resolve a folder name to its extensionless base path
 // ("/dictionaries/<folder>/<stem>" or "/.dictionaries/<folder>/<stem>").
-// Returns false if the folder holds no usable dictionary in either root.
+// Returns false if the folder holds no usable dictionary in any root.
 bool resolveBasePath(const char* folderName, std::string& basePathOut);
 
 }  // namespace DictionaryRegistry

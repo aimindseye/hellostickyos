@@ -1,4 +1,8 @@
 #include "PetActivity.h"
+#include "activities/settings/ParentSetupActivity.h"
+#include "hellosticky/stationery_shell.h"
+#include "hellosticky/study_gate.h"
+
 
 #include <I18n.h>
 #include <Logging.h>
@@ -14,9 +18,11 @@
 #include "PetAlbum.h"
 #include "PetCatalogView.h"
 #include "PetDisplayPolicy.h"
+#include "PetShopActivity.h"
 #include "PetFloating.h"
 #include "PetGrayTarget.h"
 #include "fontIds.h"
+#include "hellosticky/sd_paths.h"
 
 namespace fui = freeink::ui;
 void PetActivity::enterName() {
@@ -49,6 +55,7 @@ void PetActivity::onEnter() {
     return;
   }
   loaded = store.load(profile, writable);
+  applyShopInventory();
   historyStore.load(history, historyWritable);
   chosenSpecies = profile.species;
   selectedFood = std::min(uint8_t(petfeed::choices(feedingArt) - 1), profile.foodChoice);
@@ -65,16 +72,19 @@ void PetActivity::onEnter() {
   requestUpdate();
 }
 bool PetActivity::openResources() {
+  using hellosticky::sd::petAssetPath;
   const bool mainReady =
-      art.openGrayscale(petui::ART_PATH, petui::ART_COUNT, ART_PIXEL_CACHE_BYTES) &&
-      homeArt.openGrayscale(petui::HOME_ART_PATH, petui::HOME_BACKGROUNDS_COUNT, ROOM_PIXEL_CACHE_BYTES) &&
-      habitatArt.openGrayscale(petui::HABITAT_ART_PATH, petui::HABITAT_ART_COUNT, ART_PIXEL_CACHE_BYTES) &&
-      sleepArt.openGrayscale(petsleep::ART_PATH, petrest::ART_COUNT, ART_PIXEL_CACHE_BYTES);
+      art.openGrayscale(petAssetPath(petui::ART_PATH).c_str(), petui::ART_COUNT, ART_PIXEL_CACHE_BYTES) &&
+      homeArt.openGrayscale(petAssetPath(petui::HOME_ART_PATH).c_str(), petui::HOME_BACKGROUNDS_COUNT,
+                            ROOM_PIXEL_CACHE_BYTES) &&
+      habitatArt.openGrayscale(petAssetPath(petui::HABITAT_ART_PATH).c_str(), petui::HABITAT_ART_COUNT,
+                               ART_PIXEL_CACHE_BYTES) &&
+      sleepArt.openGrayscale(petAssetPath(petsleep::ART_PATH).c_str(), petrest::ART_COUNT, ART_PIXEL_CACHE_BYTES);
   const bool farewellReady =
-      mainReady && farewellArt.openGrayscale(petui::FAREWELL_ART_PATH, petui::FAREWELL_ART_COUNT);
+      mainReady && farewellArt.openGrayscale(petAssetPath(petui::FAREWELL_ART_PATH).c_str(), petui::FAREWELL_ART_COUNT);
   farewellArt.close();
-  const bool collectionReady =
-      farewellReady && collectionArt.openGrayscale(petui::COLLECTION_ART_PATH, petui::COLLECTION_ART_COUNT);
+  const bool collectionReady = farewellReady && collectionArt.openGrayscale(
+      petAssetPath(petui::COLLECTION_ART_PATH).c_str(), petui::COLLECTION_ART_COUNT);
   collectionArt.close();
   const bool available = mainReady && farewellReady && collectionReady;
   pettingHandAvailable = portraitBackgroundsAvailable = fullRoomBackgroundsAvailable = restArtAvailable =
@@ -158,6 +168,15 @@ void PetActivity::notice(const char* text, pet::View next, petui::NoticeKind kin
   if (next != pet::View::Notice) noticeReturn = next;
   show(pet::View::Notice);
 }
+void PetActivity::applyShopInventory() {
+  if (!BoardConfig::isSticky()) return;
+  const auto& gate = hellosticky::StudyGate::instance();
+  profile.shopMealsPurchased = gate.purchasedPetMeals();
+  for (unsigned item = 0; item < pet::OBJECT_COUNT; ++item)
+    if (gate.purchasedPetItem(item)) pet::own(profile, item);
+  draft = profile;
+}
+
 bool PetActivity::commit() {
   pet::captureMoments(draft, profile, today);
   if (!store.save(draft, writable)) {
@@ -173,6 +192,7 @@ bool PetActivity::commit() {
     discoveryPending = false;
   }
   profile = draft;
+  applyShopInventory();
   syncFarewellArt();
   return true;
 }
@@ -185,8 +205,9 @@ void PetActivity::syncCollectionArt() {
   }
   if (collectionArtTried) return;
   collectionArtTried = true;
-  if (Storage.exists(petui::COLLECTION_ART_PATH))
-    collectionArt.openGrayscale(petui::COLLECTION_ART_PATH, petui::COLLECTION_ART_COUNT, COLLECTION_PIXEL_CACHE_BYTES);
+  const auto path = hellosticky::sd::petAssetPath(petui::COLLECTION_ART_PATH);
+  if (Storage.exists(path.c_str()))
+    collectionArt.openGrayscale(path.c_str(), petui::COLLECTION_ART_COUNT, COLLECTION_PIXEL_CACHE_BYTES);
 }
 void PetActivity::syncFarewellArt() {
   if (!profile.created || profile.lifeStatus != pet::LifeStatus::Lost) {
@@ -196,8 +217,9 @@ void PetActivity::syncFarewellArt() {
   }
   if (farewellArtTried) return;
   farewellArtTried = true;
-  if (Storage.exists(petui::FAREWELL_ART_PATH))
-    farewellArt.openGrayscale(petui::FAREWELL_ART_PATH, petui::FAREWELL_ART_COUNT, ART_PIXEL_CACHE_BYTES);
+  const auto path = hellosticky::sd::petAssetPath(petui::FAREWELL_ART_PATH);
+  if (Storage.exists(path.c_str()))
+    farewellArt.openGrayscale(path.c_str(), petui::FAREWELL_ART_COUNT, ART_PIXEL_CACHE_BYTES);
 }
 void PetActivity::acknowledgeDeath(bool openHistory) {
   if (view != pet::View::Death || !pet::deathPending(profile)) return;
@@ -434,6 +456,39 @@ void PetActivity::react(petreact::Kind kind) {
   show(pet::View::Dashboard);
   reactionClock.start(kind);
 }
+namespace {
+hellosticky::bento::Box petOptionsBox(int width) {
+  const auto home = hellosticky::stationery::compactHomeBox(width);
+  return {home.x - 88, home.y, 80, home.h};
+}
+}
+
+bool PetActivity::drawsOwnStationeryFrame() const { return BoardConfig::isSticky(); }
+
+void PetActivity::authorizePetChange(pet::View target) {
+  const auto open = [this, target] {
+    if (target == pet::View::Settings) {
+      returnView = view;
+      selectedMode = profile.mode;
+    }
+    show(target);
+  };
+  if (!BoardConfig::isSticky()) {
+    open();
+    return;
+  }
+  startActivityForResult(std::make_unique<ParentSetupActivity>(renderer, mappedInput, true),
+                         [open](const ActivityResult& result) {
+    const auto* outcome = std::get_if<MenuResult>(&result.data);
+    if (!result.isCancelled && outcome && outcome->action == 1) open();
+  });
+}
+
+bool PetActivity::showsBack() const {
+  return resourcesReady() && !loading && view != pet::View::Dashboard && view != pet::View::Death &&
+         (view != pet::View::New || profile.created);
+}
+
 void PetActivity::back() {
   if (!resourcesReady()) {
     shelf::leave(renderer, mappedInput);
@@ -490,7 +545,7 @@ void PetActivity::back() {
       show(pet::View::Projects);
       return;
     case pet::View::Games:
-      changeTab(0);
+      changeTab(1);
       return;
     case pet::View::Health:
       changeTab(0);
@@ -556,6 +611,8 @@ void PetActivity::createCompanion() {
   draft.earnedFood = draft.noticedFood = profile.earnedFood;
   draft.earnedMedicine = draft.noticedMedicine = profile.earnedMedicine;
   draft.spentFood = profile.spentFood;
+  draft.shopMealsUsed = profile.shopMealsUsed;
+  draft.shopMealsPurchased = profile.shopMealsPurchased;
   draft.spentMedicine = profile.spentMedicine;
   draft.bonusMedicine = profile.bonusMedicine;
   draft.stories = profile.stories;
@@ -674,9 +731,7 @@ void PetActivity::action(fui::ActionId action, int value) {
       if (view == pet::View::Name && pet::finishName(nameDraft)) createCompanion();
       return;
     case petui::OpenSettings:
-      returnView = view;
-      selectedMode = profile.mode;
-      show(pet::View::Settings);
+      authorizePetChange(pet::View::Settings);
       return;
     case petui::SelectMode:
       if (value >= 0 && value < 4) selectedMode = pet::Mode(value);
@@ -757,8 +812,13 @@ void PetActivity::action(fui::ActionId action, int value) {
       if (value >= 0 && value < 3) selectedGame = pet::Game(value);
       show(pet::View::Games);
       return;
-    case petui::BeginGame:
+    case petui::BeginGame: {
       if (!pet::canCare(profile)) return;
+      auto& gate = hellosticky::StudyGate::instance();
+      if (BoardConfig::isSticky() && !gate.gamesAvailable()) {
+        notice(gate.gamesLockMessage(), pet::View::Games);
+        return;
+      }
       if (pet::playBlock(profile) != pet::PlayBlock::None) {
         notice(petui::playBlockText(pet::playBlock(profile)), pet::View::Games);
         return;
@@ -766,6 +826,7 @@ void PetActivity::action(fui::ActionId action, int value) {
       game.begin(selectedGame, uint32_t(millis()) ^ uint32_t(profile.readingSeconds));
       show(pet::View::Play);
       return;
+    }
     case petui::GamePick:
       if (view != pet::View::Play || value < 0) return;
       game.select(unsigned(value));
@@ -792,6 +853,7 @@ void PetActivity::action(fui::ActionId action, int value) {
                                            ? petui::GameOutcome::CareNeeded
                                            : petui::GameOutcome::Practice};
         if ((rewarded || won) && !commit()) return;
+        if (won && BoardConfig::isSticky()) hellosticky::StudyGate::instance().awardGameWinCoins();
         react(petreact::Kind::Game);
         gameResult = result;
       }
@@ -837,7 +899,7 @@ void PetActivity::action(fui::ActionId action, int value) {
       return;
     case petui::OpenRetire:
       if (pet::stage(profile.readingSeconds) == pet::Stage::Adult && profile.lifeStatus == pet::LifeStatus::Active)
-        show(pet::View::Retire);
+        authorizePetChange(pet::View::Retire);
       return;
     case petui::ConfirmRetire:
       if (view == pet::View::Retire && pet::stage(profile.readingSeconds) == pet::Stage::Adult &&
@@ -864,10 +926,12 @@ void PetActivity::action(fui::ActionId action, int value) {
       return;
     case petui::Read: {
       const auto& books = RECENT_BOOKS.getBooks();
-      if (!books.empty())
-        activityManager.goToReader(books.front().path);
+      const auto book = std::find_if(books.begin(), books.end(),
+                                     [](const auto& item) { return hellosticky::sd::isBookPath(item.path); });
+      if (book != books.end())
+        activityManager.goToReader(book->path, false, ReaderOrigin::Pet);
       else
-        activityManager.goHome();
+        notice("Open a book in Read first, then return to your PET.", view);
       return;
     }
     case petui::OpenProjects:
@@ -1054,6 +1118,35 @@ void PetActivity::loop() {
     pendingTap.capture(tapX, tapY, paintedRevision.load(std::memory_order_acquire));
   RenderLock lock(RenderLock::Mode::Try);
   if (!lock.ownsLock()) return;
+  if (BoardConfig::isSticky() && surfaceRevealed() && view != pet::View::Name) {
+    if (view == pet::View::Play && !hellosticky::StudyGate::instance().gamesAvailable()) {
+      pendingTap.clear();
+      notice(hellosticky::StudyGate::instance().gamesLockMessage(), pet::View::Games);
+      return;
+    }
+    if (view == pet::View::Dashboard && swipe == MappedInputManager::SwipeDir::None &&
+        mappedInput.wasScreenTapped(tapX, tapY) && resourcesReady() && !loading) {
+      if (petOptionsBox(renderer.getScreenWidth()).contains(tapX, tapY)) {
+        pendingTap.clear();
+        authorizePetChange(pet::View::Settings);
+        return;
+      }
+      if (profile.created && writable && hellosticky::stationery::compactBackBox().contains(tapX, tapY)) {
+        pendingTap.clear();
+        startActivityForResult(std::make_unique<PetShopActivity>(renderer, mappedInput, profile),
+                               [this](const ActivityResult&) { applyShopInventory(); });
+        return;
+      }
+    }
+    if (swipe == MappedInputManager::SwipeDir::None && mappedInput.wasScreenTapped(tapX, tapY) &&
+        ((showsBack() && hellosticky::stationery::compactBackBox().contains(tapX, tapY)) ||
+         hellosticky::stationery::compactHomeBox(renderer.getScreenWidth()).contains(tapX, tapY))) {
+      pendingTap.clear();
+      if (hellosticky::stationery::compactBackBox().contains(tapX, tapY)) back();
+      else activityManager.goHome();
+      return;
+    }
+  }
   if (view == pet::View::Name && ready) {
     const auto key = nameKeyboard.poll(mappedInput, false);
     if (key != EmbeddedKeyboard::Event::None) {
@@ -1286,7 +1379,8 @@ void PetActivity::render(RenderLock&&) {
     name.drawArt = drawPetArt;
     name.artId = unsigned(chosenSpecies);
     name.enabled = writable && today != 0 && !historyChanged;
-    nameKeyboard.drawName(screen, tr(STR_PET_APP), name);
+    nameKeyboard.drawName(screen, tr(STR_PET_APP), name, !BoardConfig::isSticky());
+    if (BoardConfig::isSticky()) hellosticky::stationery::mappedCompactHeader(renderer, "Name your PET");
     ready = true;
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     nameKeyboard.didPaint();
@@ -1294,6 +1388,10 @@ void PetActivity::render(RenderLock&&) {
     return;
   }
 
+  if (BoardConfig::isSticky()) {
+    HeaderBackTapTarget::clear();
+    HeaderHomeTapTarget::clear();
+  }
   model = {};
   model.resourcesReady = resourcesReady();
   model.profile = &profile;
@@ -1397,7 +1495,20 @@ void PetActivity::render(RenderLock&&) {
   }
   ready = true;
   toybox::reportOverflow(interactions, "Pet", &renderer);
-  if (!grayShown) renderer.displayBuffer();
+  if (!grayShown) {
+    if (BoardConfig::isSticky()) {
+      const char* title = view == pet::View::Care ? "Care" : view == pet::View::Home ? "Decorate"
+                          : view == pet::View::Album ? "Album" : view == pet::View::Games ? "PET Games" : "PET Room";
+      const bool showOptions = view == pet::View::Dashboard && model.resourcesReady && !model.loading;
+      const bool showShop = showOptions && profile.created && writable;
+      hellosticky::stationery::compactHeader(renderer, title,
+                                            showShop ? "Shop" : showsBack() ? "‹ Back" : nullptr,
+                                            showOptions ? 88 : 0);
+      if (showOptions)
+        hellosticky::stationery::button(renderer, petOptionsBox(renderer.getScreenWidth()), "Options");
+    }
+    renderer.displayBuffer();
+  }
   if (model.resourcesReady) {
     feedingClock.painted(millis());
     companionClock.painted(millis(), model.companionKind, model.companionPhase);

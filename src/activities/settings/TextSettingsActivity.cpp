@@ -1,5 +1,7 @@
 #include "TextSettingsActivity.h"
 
+#include <BoardConfig.h>
+
 #include <GfxRenderer.h>
 #include <I18n.h>
 
@@ -19,6 +21,7 @@
 #include "apps_local/ui/PixelMenuTheme.h"
 #include "apps_local/ui/SettingsMenuStyle.h"
 #include "components/UITheme.h"
+#include "hellosticky/stationery_shell.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
@@ -337,7 +340,8 @@ const char* TextSettingsActivity::confirmLabelText() const {
 }
 
 void TextSettingsActivity::drawChrome() {
-  pixelui::drawHeader(renderer, tr(STR_TEXT_SETTINGS), I18N.getLanguage() != Language::EN);
+  if (BoardConfig::isSticky()) hellosticky::stationery::mappedCompactHeader(renderer, tr(STR_TEXT_SETTINGS));
+  else pixelui::drawHeader(renderer, tr(STR_TEXT_SETTINGS), I18N.getLanguage() != Language::EN);
 
   if (mappedInput.hasTouch()) {
     const auto device = toybox::makeTarget(renderer).deviceContext();

@@ -1,5 +1,7 @@
 #include "ClipSelectionActivity.h"
 
+#include "hellosticky/stationery_shell.h"
+
 #include <Arduino.h>
 #include <FontCacheManager.h>
 #include <GfxRenderer.h>
@@ -392,7 +394,7 @@ bool ClipSelectionActivity::buildSelectedText(const int first, const int last, s
 }
 
 int ClipSelectionActivity::selectionActionCount() const {
-  if (mode == Mode::Edit) return 1;
+  if (!readerTitle.empty() || mode == Mode::Edit) return 1;
   if (rangeStart < 0) return 2;
   const int first = std::min(rangeStart, selected), last = std::max(rangeStart, selected);
   uint32_t start = UINT32_MAX, end = 0;
@@ -432,6 +434,7 @@ int ClipSelectionActivity::selectionActionCount() const {
 }
 
 ClippingResult::Action ClipSelectionActivity::selectionAction(const int index) const {
+  if (!readerTitle.empty() && mode == Mode::Lookup) return ClippingResult::Action::Lookup;
   if (selectionActionCount() == 1) return ClippingResult::Action::Clip;
   return index == 0 ? ClippingResult::Action::Translate : ClippingResult::Action::Lookup;
 }
@@ -445,7 +448,8 @@ void ClipSelectionActivity::confirmSelection(const ClippingResult::Action action
 
   const int first = std::min(rangeStart, selected);
   const int last = std::max(rangeStart, selected);
-  if ((selectionActionCount() == 1) != (action == ClippingResult::Action::Clip)) return;
+  if (selectionActionCount() == 1 && action != selectionAction(0)) return;
+  if (selectionActionCount() > 1 && action == ClippingResult::Action::Clip) return;
   int before = first, after = last;
   if ((action == ClippingResult::Action::Lookup || action == ClippingResult::Action::Translate)) {
     while (before > 0 && !words[before].paragraphStart && !vocabulary::sentenceEnd(words[before - 1].text)) --before;
@@ -549,6 +553,10 @@ void ClipSelectionActivity::loop() {
     return;
   }
   if (!touchDragSelecting && mappedInput.wasScreenTapped(touchX, touchY)) {
+    if (!readerTitle.empty() && hellosticky::stationery::backBox().contains(touchX, touchY)) {
+      cancel();
+      return;
+    }
     if (rangeStart >= 0) {
       const int action = selectionGeometry::actionAt(actionRect(), UITheme::getInstance().getMetrics().menuSpacing,
                                                      touchX, touchY, selectionActionCount());
@@ -693,6 +701,10 @@ bool ClipSelectionActivity::handleButtons(const uint8_t buttons) {
       requestUpdate();
       return true;
     }
+    if (!readerTitle.empty()) {
+      confirmSelection(selectionAction(0));
+      return true;
+    }
     static constexpr StrId choices[] = {StrId::STR_WORD_TRANSLATE, StrId::STR_WORD_DEFINE, StrId::STR_WORD_QUOTE};
     const int count = selectionActionCount();
     actionPopup.show(StrId::STR_SELECT, count == 2 ? choices : choices + 2, count, 0, [this](int index) {
@@ -748,7 +760,8 @@ Rect ClipSelectionActivity::actionRect() const {
   safe.height = bottomEdge - safe.y;
   const int font = uiScaleSpec().smallFontId;
   const int count = selectionActionCount();
-  const int labelWidth = count == 2 ? std::max(renderer.getTextWidth(font, tr(STR_WORD_TRANSLATE)),
+  const int labelWidth = !readerTitle.empty() && mode == Mode::Lookup
+      ? renderer.getTextWidth(UI_12_FONT_ID, tr(STR_WORD_DEFINE), EpdFontFamily::BOLD) : count == 2 ? std::max(renderer.getTextWidth(font, tr(STR_WORD_TRANSLATE)),
                                                renderer.getTextWidth(font, tr(STR_WORD_DEFINE)))
                                     : renderer.getTextWidth(font, tr(STR_WORD_QUOTE));
   const int padding = metrics.menuSpacing;
@@ -923,7 +936,7 @@ bool ClipSelectionActivity::renderIncremental() {
 
   // Case 2: Transition from rangeStart < 0 to rangeStart >= 0 (user just confirmed rangeStart)
   if (rangeStart >= 0 && lastRenderedRangeStart < 0 && rangeStart == selected && selected == lastRenderedSelected) {
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), mode == Mode::Lookup ? tr(STR_LOOKUP) : tr(STR_DONE),
+    const auto labels = mappedInput.mapLabels(tr(STR_BACK), mode == Mode::Lookup ? (readerTitle.empty() ? tr(STR_LOOKUP) : tr(STR_WORD_DEFINE)) : tr(STR_DONE),
                                               tr(STR_DIR_LEFT), tr(STR_DIR_RIGHT));
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
@@ -965,7 +978,7 @@ bool ClipSelectionActivity::renderIncremental() {
     const auto cursor = lookupRect(words[selected]);
     renderer.drawRect(cursor.x + offsetX, cursor.y + offset, cursor.width, cursor.height, true);
 
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), mode == Mode::Lookup ? tr(STR_LOOKUP) : tr(STR_DONE),
+    const auto labels = mappedInput.mapLabels(tr(STR_BACK), mode == Mode::Lookup ? (readerTitle.empty() ? tr(STR_LOOKUP) : tr(STR_WORD_DEFINE)) : tr(STR_DONE),
                                               tr(STR_DIR_LEFT), tr(STR_DIR_RIGHT));
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
@@ -1005,7 +1018,15 @@ void ClipSelectionActivity::drawSelection() const {
       GUI.drawSelectionHandle(renderer, handleRect(first, true), !words[first].isRtl);
     if (words[last].pageOffset == currentPageOffset)
       GUI.drawSelectionHandle(renderer, handleRect(last, false), words[last].isRtl);
-    if (!touchDragSelecting) GUI.drawSelectionActions(renderer, actionRect(), selectionActionCount() == 2);
+    if (!touchDragSelecting) {
+      const auto area = actionRect();
+      if (!readerTitle.empty() && mode == Mode::Lookup) {
+        renderer.fillRect(area.x, area.y, area.width, area.height, false);
+        hellosticky::stationery::button(renderer, {area.x, area.y, area.width, area.height}, tr(STR_WORD_DEFINE));
+      } else {
+        GUI.drawSelectionActions(renderer, area, selectionActionCount() == 2);
+      }
+    }
   } else {
     const auto cursor = lookupRect(words[selected]);
     renderer.drawRect(cursor.x + offsetX, cursor.y + offset, cursor.width, cursor.height, true);
@@ -1035,9 +1056,10 @@ void ClipSelectionActivity::render(RenderLock&&) {
   pages[currentPageOffset]->render(renderer, fontId, marginLeft + offsetX, marginTop + offset);
   if (wordCount != 0) drawSelection();
   renderer.setClipRect(clip[0], clip[1], clip[2], clip[3]);
+  if (!readerTitle.empty()) hellosticky::stationery::header(renderer, readerTitle.c_str(), "Cancel", false);
 
   const auto labels = mappedInput.mapLabels(
-      tr(STR_BACK), rangeStart < 0 ? tr(STR_SELECT) : (mode == Mode::Lookup ? tr(STR_LOOKUP) : tr(STR_DONE)),
+      tr(STR_BACK), rangeStart < 0 ? tr(STR_SELECT) : (mode == Mode::Lookup ? (readerTitle.empty() ? tr(STR_LOOKUP) : tr(STR_WORD_DEFINE)) : tr(STR_DONE)),
       tr(STR_DIR_LEFT), tr(STR_DIR_RIGHT));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   renderer.displayBuffer();

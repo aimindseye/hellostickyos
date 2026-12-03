@@ -1,5 +1,8 @@
 #pragma once
 
+#include <BoardConfig.h>
+#include "hellosticky/stationery_layout.h"
+
 #include "../ui/FitText.h"
 #include "PetActionSurface.h"
 #include "PetCareActionIcons.h"
@@ -41,46 +44,31 @@ inline void copy(toybox::Screen& s, fui::Rect r, const char* value, bool bold = 
 }
 inline fui::Rect body(toybox::Screen& s) {
   const auto safe = s.device().safeRect();
-  return rect(safe.x + 6, safe.y + HEADER_HEIGHT, safe.width - 12, safe.height - HEADER_HEIGHT - 6);
+  const int side = BoardConfig::isSticky() ? hellosticky::stationery::contentInset : 6;
+  const int bottom = BoardConfig::isSticky() ? 32 : 6;
+  return rect(safe.x + side, safe.y + HEADER_HEIGHT, safe.width - 2 * side, safe.height - HEADER_HEIGHT - bottom);
 }
 inline fui::Rect contentBody(toybox::Screen& s) {
   const auto safe = s.device().safeRect();
   const int top = safe.y + HEADER_HEIGHT + UI_GAP;
   return rect(safe.x + UI_INSET, top, safe.width - 2 * UI_INSET, safe.bottom() - UI_INSET - SHADOW_DEPTH - top);
 }
-inline void navigation(toybox::Screen& s, const Model& m, Work& w, const char* title = nullptr, bool actions = true,
-                       bool uppercaseHeader = false) {
-  const auto safe = s.device().safeRect();
-  s.target().fill(rect(0, 0, s.device().width, safe.y + HEADER_HEIGHT), paper);
-  const auto back = pixelui::geometry(s.device()).back;
-  const int rowY = safe.y + 12;
-  backui::publish(s.device().hasTouch, back);
-  backui::paint(s.target(), back, fui::Color::Black);
-  const bool album = m.view == pet::View::Dashboard;
-  const int trailingRight = safe.right() - UI_INSET;
-  for (int i = 0; actions && i < 2; ++i) {
-    const auto box = rect(trailingRight - 48 - i * 54, safe.y + 12, 48, 48);
-    const bool inverse = button(s, w, box, "", i ? (album ? OpenAlbum : OpenReadingInfo) : OpenSettings, 0, true);
-    symbols::draw(s, box.inset({8, 8, 8, 8}),
-                  i ? (album ? symbols::Kind::Album : symbols::Kind::Info) : symbols::Kind::Settings, inverse);
+inline void navigation(toybox::Screen& s, const Model& m, const char* title = nullptr, bool actions = true) {
+  if (BoardConfig::isSticky()) {
+    chrome::headerHeight = HEADER_HEIGHT;
+    return;
   }
-  const auto& status = s.headerStatus();
-  const int right = trailingRight - (actions ? 112 : 8);
-  fui::TextStyle clock;
-  clock.font = fui::HEADER_CLOCK_FONT;
-  clock.bold = true;
-  clock.align = fui::TextAlign::Right;
-  const int titleX = back.right() + 4;
-  const auto clockBox =
-      fui::headerClockRect(s.target(), rect(titleX + 100, rowY, right - titleX - 108, 48), status.clock, clock);
-  if (!clockBox.empty()) s.target().text(clockBox, status.clock, clock);
-  const int titleRight = clockBox.empty() ? right - 8 : clockBox.x - 16;
-  if (uppercaseHeader)
-    pixelui::copyCaps(w.label, sizeof(w.label), title ? title : tr(STR_PET_APP));
-  else
-    pixelui::copyNatural(w.label, sizeof(w.label), title ? title : tr(STR_PET_APP));
-  copy(s, rect(titleX, rowY, titleRight - titleX, 48), w.label, true, fui::TextAlign::Left, false, 1,
-       fui::HEADER_CLOCK_FONT);
+  pixelui::Header header;
+  header.title = title ? title : tr(STR_PET_APP);
+  header.back = true;
+  if (actions) {
+    const bool album = m.view == pet::View::Dashboard;
+    header.mark = fui::bitmapFromIcon(icon_go_settings_32);
+    header.markAction = OpenSettings;
+    header.secondaryMark = fui::bitmapFromIcon(album ? icon_bookmark_32 : extra_information_32);
+    header.secondaryMarkAction = album ? OpenAlbum : OpenReadingInfo;
+  }
+  pixelui::header(s, header);
 }
 inline void needs(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   actionsurface::panel(s, r);

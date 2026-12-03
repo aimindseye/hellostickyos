@@ -30,6 +30,7 @@ inline constexpr char CLIX_MAGIC[4] = {'C', 'L', 'X', '1'};
 // Bumping this is the whole migration: an index from an older version fails
 // validation and is rebuilt. Version 3 is accepted only for reconciliation.
 inline constexpr uint8_t CLIX_FORMAT_VERSION = 5;
+inline constexpr uint8_t CLIX_TEXT_TITLE_VERSION = 1;
 
 // Bump when the fold or a permutation's sort key changes.
 // Forces fold and ranks to be rebuilt while firstSeen values are preserved, so

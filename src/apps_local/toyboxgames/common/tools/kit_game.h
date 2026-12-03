@@ -26,7 +26,7 @@ class KitGame : public ToolApp {
 
   void render(ToolsCanvas& c) override {
     if (_view == View::Rules) {
-      gk::bar(host(), c, title());
+      host().topBar(title());
       if (wide())
         help::renderWide(c, rulesText(), isGame() ? "HOW TO PLAY" : "HOW TO USE",
                          isGame() ? "More > How to play brings this back"
@@ -41,7 +41,7 @@ class KitGame : public ToolApp {
       gk::menu(host(), c, title(), rows, n);
       return;
     }
-    gk::bar(host(), c, title(), corner());
+    host().topBar(title(), true, "HUB", corner());
     renderPlay(c);
   }
 
@@ -77,7 +77,7 @@ class KitGame : public ToolApp {
       tapMenu(x, y);
       return;
     }
-    if (isMore(x, y)) {
+    if (host().isHelpTap(x, y)) {
       _view = View::Menu;
       _armedClear = false;
       host().beep(1);
@@ -120,11 +120,6 @@ class KitGame : public ToolApp {
   // The repaint on the way back to the game from More or the card. Full when
   // a game had to change the panel's rotation on the way.
   virtual void backToPlay() { host().refreshUi(); }
-
-  bool isMore(int x, int y) {
-    if (!wide()) return gk::isMore(host(), x, y);
-    return x >= canvas().width() - HELP_W && y < BAR_TOUCH_H;
-  }
 
   int menuRows(gk::Row* rows) {
     int n = 0;

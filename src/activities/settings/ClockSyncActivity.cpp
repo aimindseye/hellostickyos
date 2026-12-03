@@ -1,5 +1,7 @@
 #include "ClockSyncActivity.h"
 
+#include <BoardConfig.h>
+
 #include <GfxRenderer.h>
 #include <HalClock.h>
 #include <I18n.h>
@@ -14,6 +16,7 @@
 #include "activities/network/WifiSelectionActivity.h"
 #include "apps_local/ui/PixelMenuTheme.h"
 #include "components/UITheme.h"
+#include "hellosticky/stationery_shell.h"
 #include "fontIds.h"
 
 void ClockSyncActivity::onEnter() {
@@ -96,10 +99,13 @@ void ClockSyncActivity::loop() {
 
   int x = 0;
   int y = 0;
-  if (mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasScreenTapped(x, y)) {
+  if (mappedInput.wasPressed(MappedInputManager::Button::Back) ||
+      (!BoardConfig::isSticky() && mappedInput.wasScreenTapped(x, y))) {
     finish();
   }
 }
+
+bool ClockSyncActivity::drawsOwnStationeryFrame() const { return BoardConfig::isSticky(); }
 
 void ClockSyncActivity::render(RenderLock&&) {
   const auto& metrics = UITheme::getInstance().getMetrics();
@@ -108,7 +114,12 @@ void ClockSyncActivity::render(RenderLock&&) {
 
   renderer.clearScreen();
 
-  pixelui::drawHeader(renderer, tr(STR_CLOCK_SYNC), I18N.getLanguage() != Language::EN);
+  if (BoardConfig::isSticky()) {
+    const bool canLeave = state != SYNCING;
+    hellosticky::stationery::mappedCompactHeader(renderer, tr(STR_CLOCK_SYNC), canLeave ? "‹ Back" : nullptr, canLeave);
+  } else {
+    pixelui::drawHeader(renderer, tr(STR_CLOCK_SYNC), I18N.getLanguage() != Language::EN);
+  }
 
   const int midY = pageHeight / 2;
   const int hintTop = midY - 20 + renderer.getLineHeight(UI_12_FONT_ID) + metrics.verticalSpacing;
@@ -149,7 +160,7 @@ void ClockSyncActivity::render(RenderLock&&) {
       break;
   }
 
-  if (state != SYNCING) {
+  if (!BoardConfig::isSticky() && state != SYNCING) {
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   }

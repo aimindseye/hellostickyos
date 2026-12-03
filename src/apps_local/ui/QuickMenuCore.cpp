@@ -36,9 +36,8 @@ Config defaultConfig(const bool hasLight, const uint8_t legacySlots[quickui::kSl
   Config cfg;
   if (!hasLight) {
     static constexpr quickui::Shortcut kStickyDefaults[8] = {
-        quickui::Shortcut::Wifi,       quickui::Shortcut::Bluetooth, quickui::Shortcut::KeySound,
-        quickui::Shortcut::Dark,       quickui::Shortcut::Refresh,   quickui::Shortcut::Screenshot,
-        quickui::Shortcut::Rotate,     quickui::Shortcut::Sleep,
+        quickui::Shortcut::Wifi,     quickui::Shortcut::KeySound, quickui::Shortcut::Dark,    quickui::Shortcut::Refresh,
+        quickui::Shortcut::Settings, quickui::Shortcut::UsbDrive, quickui::Shortcut::Restart, quickui::Shortcut::Sleep,
     };
     for (quickui::Shortcut s : kStickyDefaults) {
       if (eligible(s, eligibleMask)) cfg.visible |= (1u << static_cast<int>(s));

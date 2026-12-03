@@ -1,11 +1,14 @@
 #include "NetworkModeSelectionActivity.h"
 
+#include <BoardConfig.h>
+
 #include <GfxRenderer.h>
 #include <I18n.h>
 
 #include "MappedInputManager.h"
 #include "apps_local/ui/PixelMenuTheme.h"
 #include "components/UITheme.h"
+#include "hellosticky/stationery_shell.h"
 #include "components/UiAppHelpers.h"
 
 namespace fui = freeink::ui;
@@ -87,7 +90,8 @@ void NetworkModeSelectionActivity::buildScreen(UiScreen& screen) {
 }
 
 void NetworkModeSelectionActivity::drawChrome() {
-  pixelui::drawHeader(renderer, headerTitle(), I18N.getLanguage() != Language::EN);
+  if (BoardConfig::isSticky()) hellosticky::stationery::mappedCompactHeader(renderer, headerTitle());
+  else pixelui::drawHeader(renderer, headerTitle(), I18N.getLanguage() != Language::EN);
 }
 
 void NetworkModeSelectionActivity::onModeSelected(NetworkMode mode) {

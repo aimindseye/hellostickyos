@@ -55,6 +55,9 @@ struct Item {
   // 1735 icons Lucide ships rather than a growing enum.
   const freeink::Icon* icon;
   std::unique_ptr<Activity> (*create)(GfxRenderer&, MappedInputManager&);
+  const char* displayTitle = nullptr;
+  const char* instructions = nullptr;
+  bool supportsResume = false;
 };
 
 // A titled list of items. Note what is absent: a Folder cannot contain a
@@ -78,6 +81,7 @@ struct Folder {
   int count;
 };
 
+bool openUtility(const char* title, GfxRenderer& renderer, MappedInputManager& mappedInput);
 const Folder* folders();
 int folderCount();
 
@@ -158,15 +162,6 @@ void rememberForWake(const char* currentActivityName);
 // which is where every wake used to land.
 bool resumeFromWake(GfxRenderer& renderer, MappedInputManager& mappedInput);
 
-// Open PLAYER, the one screen in the fork that is not a game and not a folder.
-//
-// It is reached from the footer bar rather than from a row, so it is not an
-// Item and it is in no folder -- but it still has to come back where it came
-// from, so it records the current folder exactly the way openItem does. That
-// bookkeeping is the only reason this is not just a factory call at the tap
-// site: leave() has to have somewhere to send it.
-void openPlayer(GfxRenderer& renderer, MappedInputManager& mappedInput);
-
 // Open the item named by the CROSSPLAY_AUTOSTART environment variable, if it
 // is set and matches an item title (case-insensitive). A no-op everywhere the
 // variable does not exist, which is every real device: this is how the site's
@@ -184,9 +179,6 @@ void autostartFromEnv(GfxRenderer& renderer, MappedInputManager& mappedInput);
 // own copy of a thing the device only has one of, and any app that forgot to
 // store it could not leave.
 void leave(GfxRenderer& renderer, MappedInputManager& mappedInput);
-
-// The App Store, opened from a folder's header; leaving it returns to that folder.
-void openAppStore(int fromFolder, GfxRenderer& renderer, MappedInputManager& mappedInput);
 
 // Which shelf row Home should select on entry, or -1 if the shelf was not the
 // last thing open. Home restores its own selection by matching the departing
@@ -230,7 +222,5 @@ int resumeRowIn(int index);
 // wake is a chip reset. The write is ~20 bytes beside a full e-ink repaint.
 void rememberRowIn(int index, int row);
 
-// Force rescan and repopulate of dynamic apps and games from SD card
-void refreshApps();
 
 }  // namespace shelf

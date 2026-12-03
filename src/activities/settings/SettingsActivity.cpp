@@ -16,38 +16,17 @@
 #include <optional>
 
 #include "AboutActivity.h"
-#include "WhatsNewActivity.h"
-#include "BleSettingsActivity.h"
-#include "ButtonRemapActivity.h"
-#include "ClearCacheActivity.h"
 #include "../../util/LibrarySync.h"
-#include "ClockSettingsActivity.h"
 #include "CrossPointSettings.h"
-#include "DeveloperModeActivity.h"
-#include "FontDownloadActivity.h"
-#include "HomeButtonSettingsActivity.h"
-#include "KOReaderSettingsActivity.h"
-#include "KeyboardLayoutsActivity.h"
-#include "LanguageSelectActivity.h"
 #include "MappedInputManager.h"
-#include "OpdsServerListActivity.h"
-#include "OtaUpdateActivity.h"
 #include "SdCardFontSystem.h"
-#include "SdFirmwareUpdateActivity.h"
 #include "SettingsList.h"
-#include "StatusBarSettingsActivity.h"
 #include "TextSettingsActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #if FREEINK_CAP_BLE_HID_HOST
 #endif
-#include "activities/plugins/PluginCatalogActivity.h"
 #include "activities/util/IntervalSelectionActivity.h"
-#include "apps_local/bookprep/BookPreparationActivity.h"
-#include "apps_local/home/HomeMenuSettingsActivity.h"
-#include "apps_local/reading/ReadingStatsSyncActivity.h"
 #include "apps_local/tools/FontManagementActivity.h"
-#include "apps_local/tools/PresentationSettingsActivity.h"
-#include "apps_local/tools/QuickSettingsConfigActivity.h"
 #include "apps_local/ui/PixelMenuTheme.h"
 #include "apps_local/ui/SettingsArt.h"
 #include "apps_local/ui/SettingsHome.h"
@@ -306,14 +285,9 @@ void SettingsActivity::rebuildSettingsLists() {
   if (halClock.isAvailable()) {
     systemSettings.push_back(SettingInfo::Action(StrId::STR_CLOCK, SettingAction::ClockSettings));
   }
-  systemSettings.push_back(SettingInfo::Action(StrId::STR_KOREADER_SYNC, SettingAction::KOReaderSync));
-  systemSettings.push_back(SettingInfo::Action(StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_CLEAR_READING_CACHE, SettingAction::ClearCache));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_PREPARE_BOOKS, SettingAction::PrepareBooks));
-  if (BoardConfig::isX4Pro() || BoardConfig::isSticky())  // FORK: OTA on the Sticky
-    systemSettings.push_back(SettingInfo::Action(StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate));
-  systemSettings.push_back(SettingInfo::Action(StrId::STR_PLUGINS, SettingAction::Plugins));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_CROSSINK_IMPORT, SettingAction::ImportCrossInk));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_KEYBOARD_LAYOUTS, SettingAction::KeyboardLayouts));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_ABOUT, SettingAction::About));
@@ -373,6 +347,33 @@ void SettingsActivity::rebuildSettingsLists() {
   // FORK: Library > Show files / Rebuild library (v1.4.x).
   librarySettings.push_back(SettingInfo::Action(StrId::STR_LIBRARY_SHOW_FILES, SettingAction::LibraryFormats));
   librarySettings.push_back(SettingInfo::Action(StrId::STR_LIBRARY_REBUILD, SettingAction::RebuildLibrary));
+  // HelloStickyOS: trim Settings to kid-safe essentials per category
+  auto eraseIf = [](std::vector<SettingInfo>& vec, auto pred) {
+    vec.erase(std::remove_if(vec.begin(), vec.end(), pred), vec.end());
+  };
+  eraseIf(displaySettings, [](const SettingInfo& s) {
+    return s.action == SettingAction::QuickSettings ||
+           s.valuePtr == &CrossPointSettings::sleepScreen ||
+           s.valuePtr == &CrossPointSettings::sleepScreenCoverMode ||
+           s.valuePtr == &CrossPointSettings::sleepScreenCoverFilter ||
+           s.valuePtr == &CrossPointSettings::sleepHighlightMinutes ||
+           s.valuePtr == &CrossPointSettings::sleepHighlightAlign ||
+           s.valuePtr == &CrossPointSettings::sleepReadingGoal ||
+           s.nameId == StrId::STR_SLEEP_HIGHLIGHT_FONT ||
+           s.valuePtr == &CrossPointSettings::sleepClimate ||
+           s.valuePtr == &CrossPointSettings::quickResumeSleepScreen;
+  });
+  eraseIf(readerSettings, [](const SettingInfo& s) {
+    const bool keepAction = (s.action == SettingAction::TextSettings || s.action == SettingAction::DownloadFonts);
+    const bool keepDict = (s.nameId == StrId::STR_WORD_DEFINITION_DICT || s.nameId == StrId::STR_WORD_TRANSLATION_DICT);
+    return !(keepAction || keepDict);
+  });
+  eraseIf(connectivitySettings, [](const SettingInfo& s) {
+    return s.action != SettingAction::Network;
+  });
+  eraseIf(deviceSettings, [](const SettingInfo& s) {
+    return s.action != SettingAction::About;
+  });
   settingsListsReady = true;
   if (categoryHome) {
     showCategoryHome();
@@ -517,17 +518,23 @@ void SettingsActivity::closeManga() {
   requestUpdate();
 }
 
+namespace {
+constexpr int kHelloStickyCategories[] = {1, 0, 4, 6};  // Reading, Display, Connectivity, Device
+constexpr int kHelloStickyCategoryCount = static_cast<int>(sizeof(kHelloStickyCategories) / sizeof(kHelloStickyCategories[0]));
+}  // namespace
+
 void SettingsActivity::showCategoryHome() {
   static_assert(settingsui::homeCount == categoryCount + 1);
   categoryHome = true;
-  settingsCount = settingsui::homeCount;
-  currentSettings = &displaySettings;
+  settingsCount = kHelloStickyCategoryCount;
+  currentSettings = &readerSettings;
   rowValues_.clear();
   rowItems_.clear();
-  rowItems_.reserve(settingsui::homeCount);
-  rowItems_.resize(settingsui::homeCount);
-  for (int i = 0; i < settingsui::homeCount; ++i) {
-    settingsui::homeRow(i, rowItems_[i]);
+  rowItems_.reserve(kHelloStickyCategoryCount);
+  rowItems_.resize(kHelloStickyCategoryCount);
+  for (int i = 0; i < kHelloStickyCategoryCount; ++i) {
+    settingsui::homeRow(kHelloStickyCategories[i], rowItems_[i]);
+    rowItems_[i].actionValue = i;
     pixelui::copyNatural(pixelTabLabels[i], sizeof(pixelTabLabels[i]), rowItems_[i].label);
     rowItems_[i].label = pixelTabLabels[i];
   }
@@ -547,25 +554,20 @@ void SettingsActivity::onTabAction(const int index) {
 void SettingsActivity::activateIndex(const int index) {
   if (optionPopup.isActive()) return;
   if (categoryHome) {
-    if (index == categoryCount) {
-      settingsSavePending = true;
-      auto next = makeUniqueNoThrow<PresentationSettingsActivity>(renderer, mappedInput,
-                                                                  PresentationSettingsActivity::Kind::Theme);
-      if (next)
-        startActivityForResult(std::move(next), [this](const ActivityResult&) {
-          RenderLock lock(*this);
-          const auto navigation = activeNav();
-          showCategoryHome();
-          activeNav() = navigation;
-          resetUi();
-          requestUpdate();
-        });
-      else
-        LOG_ERR("SETTINGS", "OOM: appearance settings");
+    if (index < 0 || index >= kHelloStickyCategoryCount) return;
+    const int cat = kHelloStickyCategories[index];
+    if (cat == 6) {
+      // Device -> open About directly without intermediate screen
+      app.clearTapFlash();
+      if (auto activity = makeUniqueNoThrow<AboutActivity>(renderer, mappedInput)) {
+        activityManager.pushActivity(std::move(activity));
+      } else {
+        LOG_ERR("SETTINGS", "OOM: AboutActivity");
+      }
       return;
     }
     app.clearTapFlash();
-    selectCategory(index);
+    selectCategory(cat);
     activeNav().selected = 0;
     resetUi();
     requestUpdate();
@@ -618,7 +620,7 @@ bool SettingsActivity::handleCustomInput() {
 
 void SettingsActivity::stepTab(const int direction) {
   if (categoryHome) {
-    moveRingTo(std::clamp(ringPos() + direction, 1, settingsui::homeCount));
+    moveRingTo(std::clamp(ringPos() + direction, 1, kHelloStickyCategoryCount));
     return;
   }
   // Ring position 0 stays on the tab bar; a row selection collapses to the
@@ -680,22 +682,6 @@ void SettingsActivity::toggleCurrentSetting() {
   const bool sleepScreenChanged = setting.valuePtr == &CrossPointSettings::sleepScreen;
   const bool quickResumeTimeoutChanged = setting.valuePtr == &CrossPointSettings::quickResumeSleepScreen;
 
-  if (setting.nameId == StrId::STR_SIDE_LEFT_ACTION || setting.nameId == StrId::STR_SIDE_RIGHT_ACTION) {
-    const auto binding = setting.nameId == StrId::STR_SIDE_LEFT_ACTION ? HomeButtonSettingsActivity::Binding::SideLeft
-                                                                       : HomeButtonSettingsActivity::Binding::SideRight;
-    auto next = makeUniqueNoThrow<HomeButtonSettingsActivity>(renderer, mappedInput, binding);
-    if (!next) {
-      LOG_ERR("SET", "OOM: side button settings");
-      return;
-    }
-    startActivityForResult(std::move(next), [this](const ActivityResult&) {
-      rebuildSettingsLists();
-      resetUi();
-      requestUpdate();
-    });
-    return;
-  }
-
   if (setting.nameId == StrId::STR_TIME_TO_SLEEP) {
     openSleepTimeoutPicker();
     return;
@@ -721,7 +707,7 @@ void SettingsActivity::toggleCurrentSetting() {
   // turning it on produces a pairing code, and a code nobody can read is the
   // same as no code at all. The screen owns the flip.
   if (setting.nameId == StrId::STR_DEV_MODE) {
-    startActivityForResult(std::make_unique<DeveloperModeActivity>(renderer, mappedInput), nullptr);
+    (void)setting;
     return;
   }
 
@@ -804,63 +790,6 @@ void SettingsActivity::toggleCurrentSetting() {
     auto resultHandler = [this](const ActivityResult&) { persistSettings(); };
 
     switch (setting.action) {
-      case SettingAction::Manga:
-        openManga();
-        return;
-      case SettingAction::QuickSettings: {
-        auto next = makeUniqueNoThrow<QuickSettingsConfigActivity>(renderer, mappedInput);
-        if (next)
-          startActivityForResult(std::move(next), [this](const ActivityResult&) { requestUpdate(); });
-        else
-          LOG_ERR("SETTINGS", "OOM: quick settings");
-        return;
-      }
-      case SettingAction::HomeMenu: {
-        auto activity = makeUniqueNoThrow<HomeMenuSettingsActivity>(renderer, mappedInput);
-        if (activity)
-          startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
-        else
-          LOG_ERR("SETTINGS", "OOM: home menu settings");
-        return;
-      }
-      case SettingAction::HomeButton: {
-        // Activities must outlive this call and are owned by the activity stack.
-        auto activity = makeUniqueNoThrow<HomeButtonSettingsActivity>(renderer, mappedInput);
-        if (!activity) {
-          LOG_ERR("SET", "OOM: Home button settings");
-          return;
-        }
-        startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
-        return;
-      }
-      case SettingAction::RemapFrontButtons:
-        startActivityForResult(std::make_unique<ButtonRemapActivity>(renderer, mappedInput), resultHandler);
-        break;
-      case SettingAction::CustomiseStatusBar:
-        startActivityForResult(std::make_unique<StatusBarSettingsActivity>(renderer, mappedInput), resultHandler);
-        break;
-      case SettingAction::ClockSettings:
-        if (auto activity = makeUniqueNoThrow<ClockSettingsActivity>(renderer, mappedInput)) {
-          startActivityForResult(std::move(activity), resultHandler);
-        } else {
-          LOG_ERR("SETTINGS", "OOM: ClockSettingsActivity");
-        }
-        break;
-      case SettingAction::KOReaderSync:
-        startActivityForResult(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInput), resultHandler);
-        break;
-      case SettingAction::OPDSBrowser:
-        startActivityForResult(std::make_unique<OpdsServerListActivity>(renderer, mappedInput), resultHandler);
-        break;
-      case SettingAction::Bluetooth: {
-        auto activity = makeUniqueNoThrow<BleSettingsActivity>(renderer, mappedInput);
-        if (!activity) {
-          LOG_ERR("SETTINGS", "OOM: Bluetooth settings");
-          break;
-        }
-        startActivityForResult(std::move(activity), resultHandler);
-        break;
-      }
       case SettingAction::Network: {
         auto activity =
             makeUniqueNoThrow<WifiSelectionActivity>(renderer, mappedInput, false, WifiSelectionPurpose::Manage);
@@ -871,29 +800,6 @@ void SettingsActivity::toggleCurrentSetting() {
         startActivityForResult(std::move(activity), resultHandler);
         break;
       }
-      case SettingAction::ClearCache:
-        startActivityForResult(std::make_unique<ClearCacheActivity>(renderer, mappedInput), resultHandler);
-        break;
-      case SettingAction::PrepareBooks: {
-        auto next = makeUniqueNoThrow<BookPreparationActivity>(renderer, mappedInput);
-        if (next)
-          startActivityForResult(std::move(next), [this](const ActivityResult&) { requestUpdate(); });
-        else
-          LOG_ERR("SETTINGS", "OOM: book preparation");
-        break;
-      }
-      case SettingAction::CheckForUpdates: {
-        auto updater = makeUniqueNoThrow<OtaUpdateActivity>(renderer, mappedInput);
-        if (!updater) {
-          LOG_ERR("SET", "OOM: OTA update screen");
-          break;
-        }
-        startActivityForResult(std::move(updater), resultHandler);
-        break;
-      }
-      case SettingAction::SdFirmwareUpdate:
-        startActivityForResult(std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInput), resultHandler);
-        break;
       case SettingAction::DownloadFonts: {
         auto fonts = makeUniqueNoThrow<FontManagementActivity>(renderer, mappedInput);
         if (!fonts) {
@@ -910,46 +816,8 @@ void SettingsActivity::toggleCurrentSetting() {
         startActivityForResult(std::make_unique<TextSettingsActivity>(renderer, mappedInput, &sdFontSystem.registry(),
                                                                       TextSettingsActivity::Tab::Family),
                                [this](const ActivityResult&) {
-                                 // TextSettingsActivity saves on each change; no save needed here.
                                  rebuildSettingsLists();
                                });
-        break;
-      case SettingAction::Language:
-        // Row labels are translated once in rebuildRowItems() and don't
-        // re-run on Pop (see ActivityManager::loop()), so a language switch
-        // needs an explicit rebuild here rather than the generic resultHandler.
-        if (auto selector = makeUniqueNoThrow<LanguageSelectActivity>(renderer, mappedInput)) {
-          startActivityForResult(std::move(selector), [this](const ActivityResult&) { rebuildSettingsLists(); });
-        } else {
-          LOG_ERR("SETTINGS", "OOM: LanguageSelectActivity");
-        }
-        break;
-      case SettingAction::ImportCrossInk: {
-        auto activity = makeUniqueNoThrow<ReadingStatsSyncActivity>(renderer, mappedInput, true);
-        if (activity)
-          startActivityForResult(std::move(activity), resultHandler);
-        else
-          LOG_ERR("SETTINGS", "OOM: CrossInk importer");
-        break;
-      }
-      case SettingAction::Plugins:
-        if (!SETTINGS.pluginsEnabled || SETTINGS.pluginHubPromptHidden) {
-          SETTINGS.pluginsEnabled = 1;
-          SETTINGS.pluginHubPromptHidden = 0;
-          persistSettings();
-          pluginevents::refreshSubscriptions();
-        }
-        if (auto activity = makeUniqueNoThrow<PluginCatalogActivity>(renderer, mappedInput))
-          startActivityForResult(std::move(activity), resultHandler);
-        else
-          LOG_ERR("SETTINGS", "OOM: plugin catalog");
-        break;
-      case SettingAction::KeyboardLayouts:
-        if (auto activity = makeUniqueNoThrow<KeyboardLayoutsActivity>(renderer, mappedInput)) {
-          startActivityForResult(std::move(activity), nullptr);
-        } else {
-          LOG_ERR("SETTINGS", "OOM: KeyboardLayoutsActivity");
-        }
         break;
       case SettingAction::About:
         if (auto activity = makeUniqueNoThrow<AboutActivity>(renderer, mappedInput)) {
@@ -958,46 +826,7 @@ void SettingsActivity::toggleCurrentSetting() {
           LOG_ERR("SETTINGS", "OOM: AboutActivity");
         }
         break;
-      case SettingAction::WhatsNew:
-        if (auto activity = makeUniqueNoThrow<WhatsNewActivity>(renderer, mappedInput)) {
-          startActivityForResult(std::move(activity), nullptr);
-        } else {
-          LOG_ERR("SETTINGS", "OOM: WhatsNewActivity");
-        }
-        break;
-      case SettingAction::RebuildLibrary: {
-        GUI.drawPopup(renderer, tr(STR_LIBRARY_REBUILDING));
-        int books = library_sync::scanAndSync(SETTINGS.libraryUseMetadata != 0);
-        if (books >= 0) {
-          char msg[64];
-          std::snprintf(msg, sizeof(msg), "%s (%d)", tr(STR_LIBRARY_REBUILD_DONE), books);
-          const char* options[] = {tr(STR_OK_BUTTON)};
-          optionPopup.showMessage(tr(STR_LIBRARY_REBUILD), msg, options, 1, 0,
-                                  [this](int) { requestUpdate(); });
-        } else {
-          const char* options[] = {tr(STR_OK_BUTTON)};
-          optionPopup.showMessage(tr(STR_LIBRARY_REBUILD), tr(STR_LIBRARY_REBUILD_FAILED), options, 1, 0,
-                                  [this](int) { requestUpdate(); });
-        }
-        break;
-      }
-      case SettingAction::LibraryFormats:
-      case SettingAction::UiPresentation:
-      case SettingAction::ReadingFormats: {
-        const auto kind = setting.action == SettingAction::UiPresentation
-                              ? PresentationSettingsActivity::Kind::Theme
-                              : setting.action == SettingAction::LibraryFormats
-                              ? PresentationSettingsActivity::Kind::LibraryFormats
-                              : PresentationSettingsActivity::Kind::ReadingFormats;
-        auto next = makeUniqueNoThrow<PresentationSettingsActivity>(renderer, mappedInput, kind);
-        if (next)
-          startActivityForResult(std::move(next), resultHandler);
-        else
-          LOG_ERR("SETTINGS", "OOM: presentation settings");
-        break;
-      }
-      case SettingAction::None:
-        // Do nothing
+      default:
         break;
     }
     return;  // Results will be handled in the result handler, so we can return early here
@@ -1127,7 +956,7 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
     if (checkbox && (setting.valuePtr || setting.valueGetter)) {
       const bool checked = setting.valuePtr ? SETTINGS.*(setting.valuePtr) != 0 : setting.valueGetter() != 0;
       rowValues_[i].clear();
-      rowItems_[i].subtitle = chrome::lightHeader ? nullptr : help;
+      rowItems_[i].subtitle = help;
       rowItems_[i].value = nullptr;
       GUI.setCheckboxRow(rowItems_[i], checked);
     } else {
@@ -1145,9 +974,8 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
                          screen.target().measureText(0, rowValues_[i].c_str(), valueStyle).width + 24;
         if (!rowValues_[i].empty() && used <= available) {
           rowItems_[i].value = rowValues_[i].c_str();
-          rowItems_[i].subtitle = nullptr;
-        } else if (rowValues_[i].empty())
-          rowItems_[i].subtitle = nullptr;
+          rowItems_[i].subtitle = help;
+        }
       }
     }
   }

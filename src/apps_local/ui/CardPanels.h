@@ -1,7 +1,5 @@
 #include "StatusBattery.h"
 #pragma once
-#include "../cards/CardArt.h"
-#include "../cards/CardsLabels.h"
 #include "GameGuide.h"
 #include "ReferenceArt.h"
 #include "UnifiedDesignTokens.h"
@@ -11,17 +9,12 @@ namespace fui = freeink::ui;
 inline fui::Rect begin(toybox::Screen& s, const char* title, int actionReserve = 0) {
   const auto safe = s.device().safeRect();
   const int h = safe.y + 56;
-  chrome::headerHeight = h;
+  hellosticky::stationery::publishHeader(h);
   const auto bgPaint = chrome::lightHeader ? dashboard::paper : dashboard::ink;
   const auto fgPaint = chrome::lightHeader ? dashboard::ink : dashboard::paper;
   const auto fgColor = chrome::lightHeader ? fui::Color::Black : fui::Color::White;
 
   s.target().fill(fui::makeRect(0, 0, s.device().width, h), bgPaint);
-  if (chrome::lightHeader) {
-    s.target().line({0, static_cast<int16_t>(h - 1)},
-                    {static_cast<int16_t>(s.device().width), static_cast<int16_t>(h - 1)}, 1,
-                    fui::Paint::dither(fui::Color::DarkGray));
-  }
   const auto back = fui::makeRect(safe.x, safe.y, backui::kWidth, h);
   backui::paint(s.target(), back, chrome::lightHeader);
   backui::publish(s.device().hasTouch, back);
@@ -65,6 +58,8 @@ inline fui::Rect begin(toybox::Screen& s, const char* title, int actionReserve =
   if (!actionReserve || s.target().measureText(3, titleLabel, {}).width <= right - left)
     dashboard::text(s, fui::makeRect(left, safe.y, std::max(0, right - left), 56), titleLabel, 1, fui::TextAlign::Left,
                     !chrome::lightHeader);
+  hellosticky::stationery::headerRule(s.target(), fui::makeRect(safe.x, safe.y, safe.width, h - safe.y),
+                                     chrome::lightHeader);
   const auto body = fui::makeRect(safe.x + 12, h + 12, safe.width - 24, safe.bottom() - h - 24);
   s.setContentMarginAbsolute(
       {body.y, int16_t(s.device().width - body.right()), int16_t(s.device().height - body.bottom()), body.x});
@@ -122,50 +117,5 @@ inline void lesson(toybox::Screen& s, fui::Rect r, const char* heading, const fu
                      art);
   guideui::text(s, fui::makeRect(r.x + 10, r.bottom() - captionH - 4, r.width - 20, captionH), caption, 2,
                 fui::TextAlign::Center, 4);
-}
-inline void deckLesson(toybox::Screen& s, fui::Rect r, bool aceHigh) {
-  const bool wide = r.width > r.height;
-  guideui::text(s, fui::makeRect(r.x, r.y, r.width, 30), tr(STR_CARDS_GUIDE_DECK), 1);
-  const int leftW = wide ? r.width * 2 / 5 : r.width;
-  const auto suits = fui::makeRect(r.x, r.y + 40, leftW, wide ? 148 : 164);
-  const int columns = 2, rows = 2;
-  static constexpr cards::Suit order[] = {cards::Suit::Clubs, cards::Suit::Spades, cards::Suit::Hearts,
-                                          cards::Suit::Diamonds};
-  for (int n = 0; n < 4; ++n) {
-    const int w = (suits.width - 8 * (columns - 1)) / columns, h = (suits.height - 8 * (rows - 1)) / rows;
-    const auto box = fui::makeRect(suits.x + (n % columns) * (w + 8), suits.y + (n / columns) * (h + 8), w, h);
-    dashboard::frame(s, box, 2);
-    const int iconSize = std::min(44, h - 32);
-    const auto mark = fui::makeRect(box.x + (w - iconSize) / 2, box.y + 4, iconSize, iconSize);
-    cardart::drawSuit(s, mark, order[n], cards::isRed(cards::makeCard(order[n], 0)));
-    pixelui::text(s.target(), fui::makeRect(box.x + 4, box.bottom() - 28, w - 8, 24), cardsui::suitName(order[n]), 0,
-                  fui::Color::Black, fui::TextAlign::Center);
-  }
-  guideui::text(s, fui::makeRect(r.x, suits.bottom() + 10, leftW, 64), tr(STR_CARDS_GUIDE_COLOURS), 2);
-  const int faceX = wide ? r.x + leftW + 18 : r.x, faceY = wide ? r.y + 40 : suits.bottom() + 82;
-  const int faceW = wide ? r.width - leftW - 18 : r.width;
-  static constexpr int ranks[] = {cards::kAce, cards::kJack, cards::kQueen, cards::kKing};
-  static constexpr StrId labels[] = {StrId::STR_CARDS_GUIDE_ACE, StrId::STR_CARDS_GUIDE_JACK,
-                                     StrId::STR_CARDS_GUIDE_QUEEN, StrId::STR_CARDS_GUIDE_KING};
-  const int cw = (faceW - 24) / 4, ch = wide ? 84 : 118;
-  for (int n = 0; n < 4; ++n) {
-    const auto box = fui::makeRect(faceX + n * (cw + 8), faceY, cw, ch);
-    cardart::drawCardFace(s, box, cards::faceUp(cards::makeCard(order[n], ranks[n])), ch);
-    pixelui::text(s.target(), fui::makeRect(box.x, box.bottom() + 4, cw, 28), I18N.get(labels[n]), 0, fui::Color::Black,
-                  fui::TextAlign::Center);
-  }
-  const int orderY = faceY + ch + (wide ? 34 : 42);
-  pixelui::text(s.target(), fui::makeRect(faceX, orderY, faceW, 28), tr(STR_CARDS_GUIDE_ORDER), 0);
-  const int key = faceW / 13;
-  for (int n = 0; n < 13; ++n) {
-    const int rank = aceHigh ? (n + 1) % 13 : n;
-    const auto box = fui::makeRect(faceX + n * key, orderY + (wide ? 28 : 34), key, wide ? 32 : 38);
-    dashboard::frame(s, box, 1);
-    pixelui::text(s.target(), box, cards::rankLabel(rank), 0, fui::Color::Black, fui::TextAlign::Center);
-  }
-  const int captionH = std::max(wide ? 30 : 52, int(s.target().lineHeight(4)));
-  const int captionY = std::min(orderY + (wide ? 68 : 80), r.bottom() - captionH);
-  guideui::text(s, fui::makeRect(faceX, captionY, faceW, captionH),
-                aceHigh ? tr(STR_CARDS_GUIDE_ACE_HIGH) : tr(STR_CARDS_GUIDE_ACE_LOW), 2);
 }
 }  // namespace cardpanel

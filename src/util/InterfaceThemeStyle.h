@@ -8,16 +8,8 @@ enum class Override : uint8_t { General, Framed, Carousel, Picco, Licorice, Coun
 constexpr Override normalized(uint8_t value) {
   return value < uint8_t(Override::Count) ? Override(value) : Override::General;
 }
-constexpr Style homeStyle(uint8_t value) { return value < uint8_t(Style::Count) ? Style(value) : Style::Framed; }
-constexpr Style apply(Style fallback, uint8_t value) {
-  const auto choice = normalized(value);
-  return choice == Override::General ? fallback : Style(uint8_t(choice) - 1);
-}
-constexpr Style resolve(uint8_t home, uint8_t general, menufont::Section section, uint8_t overrideValue) {
-  const auto base = homeStyle(home);
-  if (section == menufont::Section::Home) return base;
-  const auto common = apply(base, general);
-  return section == menufont::Section::General ? common : apply(common, overrideValue);
-}
-constexpr bool light(Style style) { return style == Style::Picco || style == Style::Licorice; }
+constexpr Style homeStyle(uint8_t) { return Style::Picco; }
+constexpr Style apply(Style, uint8_t) { return Style::Picco; }
+constexpr Style resolve(uint8_t, uint8_t, menufont::Section, uint8_t) { return Style::Picco; }
+constexpr bool light(Style) { return true; }
 }  // namespace interfacetheme

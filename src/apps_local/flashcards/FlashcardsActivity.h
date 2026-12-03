@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "hellosticky/sd_paths.h"
 #include "../../activities/Activity.h"
 #include "../ui/PixelMenu.h"
 #include "FlashImport.h"
@@ -13,6 +14,7 @@ class FlashcardsActivity final : public Activity {
   FlashcardsActivity(GfxRenderer& r, MappedInputManager& i) : Activity("Flashcards", r, i) {}
   static std::unique_ptr<Activity> create(GfxRenderer&, MappedInputManager&);
   void onEnter() override;
+  bool drawsOwnStationeryFrame() const override;
   void loop() override;
   void onExit() override;
   bool preventAutoSleep() override { return view == View::Prepare || view == View::Import; }
@@ -24,8 +26,12 @@ class FlashcardsActivity final : public Activity {
   toybox::Interactions interactions;
   bool interactionsReady = false;
   int page = 0, helpPage = 0;
+  bool today = true;
+  int visibleCount() const;
+  int visibleIndex(int row) const;
+  bool visible(const flashcards::DeckInfo& deck) const;
   flashui::DeckRow deckRows[flashui::kMaxLibraryRows];
-  std::string path = "/FLASHCARDS", selectedPath;
+  std::string path = hellosticky::sd::decks(), selectedPath;
   std::unique_ptr<flashcards::Importer> importer;
   View view = View::Browse;
   bool error = false;

@@ -1,5 +1,7 @@
 #include "EpubReaderBookmarksActivity.h"
 
+#include <BoardConfig.h>
+
 #include <GfxRenderer.h>
 #include <I18n.h>
 #include <Logging.h>
@@ -15,6 +17,7 @@
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
+#include "hellosticky/stationery_shell.h"
 
 namespace fui = freeink::ui;
 
@@ -311,7 +314,8 @@ void EpubReaderBookmarksActivity::buildScreen(UiScreen& screen) {
 
 void EpubReaderBookmarksActivity::render(RenderLock&&) {
   renderer.clearScreen();
-  pixelui::drawHeader(renderer, tr(STR_BOOKMARKS), I18N.getLanguage() != Language::EN);
+  if (BoardConfig::isSticky()) hellosticky::stationery::mappedCompactHeader(renderer, tr(STR_BOOKMARKS), "‹ Book");
+  else pixelui::drawHeader(renderer, tr(STR_BOOKMARKS), I18N.getLanguage() != Language::EN);
   renderUi();
   if (confirmPopup.processRender(renderer, mappedInput)) return;
   const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));

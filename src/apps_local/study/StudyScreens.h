@@ -28,8 +28,8 @@ inline constexpr fui::ActionId ActionPickDone = 6;
 // The verdict screen's door: 1 = sync again, 2 = close and go back.
 inline constexpr fui::ActionId ActionSyncVerdict = 7;
 inline constexpr fui::ActionId ImageZoom = 221, ImageRotate = 222, ImageFit = 223, ImagePan = 224, ImageStep = 225;
-fui::Rect imageViewport(const fui::DeviceContext&, uint8_t zoom = 1);
-void buildImage(toybox::Screen&, uint8_t zoom, uint8_t turns = 0);
+fui::Rect imageViewport(const fui::DeviceContext&, uint8_t zoom = 1, bool stationery = false);
+void buildImage(toybox::Screen&, uint8_t zoom, uint8_t turns = 0, bool stationery = false);
 
 // How many days either side of today the ornament shows. Two weeks back is far
 // enough to see a habit, two weeks forward far enough to see a backlog coming,
@@ -102,8 +102,8 @@ struct CardModel {
 struct CardLayout {
   fui::Rect face, content, reveal, undo, ratings[4], summary, pager, photo;
 };
-CardLayout cardLayout(const fui::DeviceContext&, bool answer, bool canUndo, bool hasPhoto = false);
-void buildCard(toybox::Screen&, const CardModel&);
+CardLayout cardLayout(const fui::DeviceContext&, bool answer, bool canUndo, bool hasPhoto = false, bool stationery = false);
+void buildCard(toybox::Screen&, const CardModel&, bool stationery = false);
 
 // ---- The sync flow surface (docs/apps/study-syncflow-ui.md).
 //

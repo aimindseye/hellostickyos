@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "hellosticky/stationery_tokens.h"
 #include "../../../lib/GfxRenderer/ChromeRegion.h"
 #include "../../components/icons/listIcons.h"
 #include "BackButton.h"
@@ -86,7 +87,7 @@ void text(fui::DrawTarget& target, fui::Rect box, const char* label, fui::FontId
   style.color = color;
   style.align = align;
   style.font = font;
-  style.bold = emphasis || (!chrome::lightHeader && font == kTitle);
+  style.bold = emphasis || font == kTitle;
   static constexpr fui::FontId smaller[] = {3, kSmall, kBody};
   while (style.font < 3 && target.measureText(style.font, copy, style).width > box.width)
     style.font = smaller[style.font];
@@ -112,12 +113,12 @@ void header(toybox::Screen& screen, Header model) {
   if (model.markAction && !mark.empty()) {
     screen.frame().hit(mark, model.markAction, 0, model.actionInputMask);
     if ((model.actionInputMask & fui::InputFocus) && screen.frame().buttonSelected(model.markAction, 0))
-      screen.target().stroke(mark, white, 2);
+      screen.target().stroke(mark, chrome::lightHeader ? black : white, 2, lightui::radius());
   }
   if (model.secondaryMarkAction && !secondary.empty()) {
     screen.frame().hit(secondary, model.secondaryMarkAction, 0, model.actionInputMask);
     if ((model.actionInputMask & fui::InputFocus) && screen.frame().buttonSelected(model.secondaryMarkAction, 0))
-      screen.target().stroke(secondary, white, 2);
+      screen.target().stroke(secondary, chrome::lightHeader ? black : white, 2, lightui::radius());
   }
 }
 
@@ -140,18 +141,13 @@ static fui::Rect paintHeader(fui::DrawTarget& target, const fui::DeviceContext& 
   backui::publish(model.back && device.hasTouch, geometry.back);
   const auto safe = device.safeRect();
   const int top = geometry.header.bottom() - 72;
-  chrome::headerHeight = geometry.header.height;
+  hellosticky::stationery::publishHeader(geometry.header.bottom());
 
   const auto bgPaint = chrome::lightHeader ? white : black;
   const auto fgPaint = chrome::lightHeader ? black : white;
   const auto fgColor = chrome::lightHeader ? fui::Color::Black : fui::Color::White;
 
   target.fill(geometry.header, bgPaint);
-  if (chrome::lightHeader) {
-    target.line({0, static_cast<int16_t>(geometry.header.bottom() - 1)},
-                {static_cast<int16_t>(device.width), static_cast<int16_t>(geometry.header.bottom() - 1)}, 1,
-                fui::Paint::dither(fui::Color::DarkGray));
-  }
   int right = safe.right() - 20;
   if (model.battery >= 0) {
     const int iconY = top + (72 - cds::kBatteryHeight) / 2;
@@ -163,7 +159,7 @@ static fui::Rect paintHeader(fui::DrawTarget& target, const fui::DeviceContext& 
       char percentLabel[8];
       std::snprintf(percentLabel, sizeof(percentLabel), "%d%%", std::max(0, std::min(100, model.battery)));
       const auto font = model.compactBattery ? 3 : kSmall;
-      const int width = model.compactPercent ? target.measureText(font, percentLabel, {}).width : 54;
+      const int width = model.compactPercent ? target.measureText(font, percentLabel, {}).width + 3 : 54;
       text(target, fui::makeRect(right - width, top, width, 72), percentLabel, font, fgColor,
            fui::TextAlign::Right);
       right -= width + 10;
@@ -184,7 +180,8 @@ static fui::Rect paintHeader(fui::DrawTarget& target, const fui::DeviceContext& 
   if (model.trailingLabel) {
     fui::TextStyle style;
     style.font = kSmall;
-    const int width = target.measureText(style.font, model.trailingLabel, style).width + 12;
+    const int width = std::min(int(safe.width) / 3,
+                               int(target.measureText(style.font, model.trailingLabel, style).width) + 12);
     text(target, fui::makeRect(right - width, top, width, 72), model.trailingLabel, kSmall, fgColor,
          fui::TextAlign::Right);
     right -= width + 12;
@@ -201,8 +198,8 @@ static fui::Rect paintHeader(fui::DrawTarget& target, const fui::DeviceContext& 
     const int width = std::clamp(int(target.measureText(style.font, model.secondaryLabel, style).width) + 24, 44, 160);
     const auto button = fui::makeRect(right - width, top + 14, width, 44);
     if (secondary) *secondary = button;
-    target.stroke(button, white, 1, chrome::lightHeader ? lightui::kControlRadius : 0);
-    text(target, button.inset({2, 8, 2, 8}), model.secondaryLabel, kSmall, fui::Color::White, fui::TextAlign::Center);
+    target.stroke(button, fgPaint, 1, chrome::lightHeader ? lightui::kControlRadius : 0);
+    text(target, button.inset({2, 8, 2, 8}), model.secondaryLabel, kSmall, fgColor, fui::TextAlign::Center);
     right = button.x - 12;
   } else if (model.secondaryMark) {
     const auto icon = fui::makeRect(right - 32, top + 20, 32, 32);
@@ -213,7 +210,8 @@ static fui::Rect paintHeader(fui::DrawTarget& target, const fui::DeviceContext& 
   if (model.rightLabel) {
     fui::TextStyle style;
     style.font = kBody;
-    const int width = target.measureText(style.font, model.rightLabel, style).width + 8;
+    const int width = std::min(int(safe.width) / 3,
+                               int(target.measureText(style.font, model.rightLabel, style).width) + 8);
     text(target, fui::makeRect(right - width, top, width, 72), model.rightLabel, kBody, fgColor,
          fui::TextAlign::Right);
     right -= width + 12;
@@ -226,9 +224,9 @@ static fui::Rect paintHeader(fui::DrawTarget& target, const fui::DeviceContext& 
   right -= model.titleReserve;
   fui::TextStyle titleStyle;
   titleStyle.font = kBody;
-  titleStyle.bold = !chrome::lightHeader && !model.regularTitle;
+  titleStyle.bold = !model.regularTitle;
   char title[192];
-  copyCaps(title, sizeof(title), model.title);
+  copyNatural(title, sizeof(title), model.title, model.titleCase);
   if (target.measureText(titleStyle.font, title, titleStyle).width > std::max(0, right - left)) {
     titleStyle.font = kSmall;
   }
@@ -249,6 +247,7 @@ static fui::Rect paintHeader(fui::DrawTarget& target, const fui::DeviceContext& 
   } else
     text(target, fui::makeRect(left, top, std::max(0, right - left), 72), model.title, kBody, fgColor,
          fui::TextAlign::Left, true);
+  hellosticky::stationery::headerRule(target, geometry.header, chrome::lightHeader);
   return mark;
 }
 
@@ -291,6 +290,7 @@ void styleList(fui::ListProps& props, bool dense) {
     props.labelText.bold = false;
     props.subtitleText.font = 4;
     props.rowHeight = 72;
+    props.rowRadius = hellosticky::stationery::cornerRadius;
     props.selectionMarker = fui::SelectionMarker::Underline;
     props.markerThickness = 1;
     props.markerPaint = lightui::rule;

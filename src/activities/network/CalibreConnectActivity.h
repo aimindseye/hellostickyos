@@ -39,6 +39,7 @@ class CalibreConnectActivity final : public Activity {
   void onEnter() override;
   void onExit() override;
   void loop() override;
+  bool drawsOwnStationeryFrame() const override;
   void render(RenderLock&&) override;
   bool skipLoopDelay() override { return webServer && webServer->isRunning(); }
   bool preventAutoSleep() override { return webServer && webServer->isRunning(); }

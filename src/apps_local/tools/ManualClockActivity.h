@@ -9,6 +9,7 @@ class ManualClockActivity final : public Activity {
   ManualClockActivity(GfxRenderer& r, MappedInputManager& i) : Activity("ManualClock", r, i) {}
   void onEnter() override;
   void loop() override;
+  bool drawsOwnStationeryFrame() const override;
   void render(RenderLock&&) override;
 
  private:

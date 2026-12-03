@@ -18,6 +18,7 @@ class UiListActivity : public Activity, protected UiAppHost {
  public:
   void onEnter() override;
   void loop() override;
+  bool drawsOwnStationeryFrame() const override;
   void render(RenderLock&&) override;
   bool allowsRemoteControl() const override { return true; }
 

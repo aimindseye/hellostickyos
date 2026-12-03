@@ -11,6 +11,7 @@ class BookMetadataCache;
 class Txt {
  public:
   static bool isTxtOrMd(std::string_view path);
+  static std::string displayTitle(const std::string& filepath);
   static bool validateCache(const std::string& filepath, const std::string& cachePath, size_t cachedSize);
   static void invalidateCache(const std::string& cachePath);
   static bool streamTxtToHtml(const std::string& filepath, Print& out);

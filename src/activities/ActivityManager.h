@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "BookmarkEntry.h"
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
 #include "apps_local/ui/PendingPageTurns.h"
@@ -20,6 +21,8 @@
 
 class Activity;    // forward declaration
 class RenderLock;  // forward declaration
+
+enum class ReaderOrigin : uint8_t { Home, Library, Pet };
 
 enum class HomeMenuItem {
   NONE,
@@ -161,7 +164,8 @@ class ActivityManager {
   void goToReadLater();
   void goToBrowser();
   void goToPlugins(bool showOpds);
-  void goToReader(std::string path, bool allowFastInitialRefresh = false);
+  void goToReader(std::string path, bool allowFastInitialRefresh = false, ReaderOrigin origin = ReaderOrigin::Home,
+                  std::optional<BookmarkEntry> bookmark = std::nullopt);
   void goToSleep(bool fromTimeout = false);
   void goToBoot();
   void goToFullScreenMessage(std::string message, EpdFontFamily::Style style = EpdFontFamily::REGULAR);
@@ -199,6 +203,7 @@ class ActivityManager {
   // a caller that just asked for one reads back what it asked for. Pushed
   // sub-screens report their own name, not the one underneath.
   const char* currentActivityName() const;
+  bool previousActivityIs(const char* name) const;
 
   bool handleForcedRefresh();
   bool skipLoopDelay() const;

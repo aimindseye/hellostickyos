@@ -2,6 +2,8 @@
 // Original Toybox engine: https://github.com/z4b333/sticky-toybox (MIT License)
 #include "ToyboxBridge.h"
 
+#include "hellosticky/hk_game_ui.h"
+
 #include <Arduino.h>
 #include <BatteryMonitor.h>
 #include <HalClock.h>
@@ -16,16 +18,17 @@
 #include "../../../HapticFeedback.h"
 #include "../../../MappedInputManager.h"
 #include "../../Shelf.h"
-#include "../../ui/ToyboxFonts.h"
+#include "../../ui/PixelMenuTheme.h"
+#include "../../../components/icons/readerToolbarIcons.h"
 #include "Preferences.h"
 #include "chrome.h"
 #include "tools/tools_ui.h"
 
 namespace toyboxport {
 namespace {
+static_assert(TOPBAR_H == cds::kHeaderVisibleHeight);
 
-int fontForSize(TSize sz, bool bold) {
-  (void)bold;
+int fontForSize(TSize sz) {
   switch (sz) {
     case TS_SMALL:
       return toybox::kTileFontId;
@@ -110,24 +113,21 @@ class CrossNextCanvas : public ToolsCanvas {
   void text(int x, int y, const char* s, TSize sz, bool black, bool bold = false, bool ital = false) override {
     (void)ital;
     if (!s || !s[0]) return;
-    const int fid = fontForSize(sz, bold);
-    renderer_.drawText(fid, x, y, s, black);
-    if (bold) renderer_.drawText(fid, x + 1, y, s, black);
+    renderer_.drawText(fontForSize(sz), x, y, s, black, bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
   }
 
   int textWidth(const char* s, TSize sz, bool bold = false, bool ital = false) const override {
     (void)ital;
     if (!s || !s[0]) return 0;
-    const int w = renderer_.getTextWidth(fontForSize(sz, bold), s);
-    return bold ? w + 1 : w;
+    return renderer_.getTextWidth(fontForSize(sz), s, bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
   }
 
-  int textHeight(TSize sz) const override { return renderer_.getLineHeight(fontForSize(sz, false)); }
+  int textHeight(TSize sz) const override { return renderer_.getLineHeight(fontForSize(sz)); }
 
   void textPad(const char* s, TSize sz, int& left, int& right, int& top, int& bottom) const override {
     (void)s;
     left = right = 0;
-    const int fid = fontForSize(sz, false);
+    const int fid = fontForSize(sz);
     const auto m = toybox::metricsFor(fid);
     const int lh = renderer_.getLineHeight(fid);
     if (m.capHeight > 0 && m.ascender > 0) {
@@ -144,11 +144,11 @@ class CrossNextCanvas : public ToolsCanvas {
 
 class CrossNextHost : public ToolsHost {
  public:
-  CrossNextHost(Activity& owner, GfxRenderer& renderer, MappedInputManager& mappedInput, Preferences& prefs)
+  CrossNextHost(Activity& owner, GfxRenderer& renderer, MappedInputManager& mappedInput, ToyboxSdPreferences& prefs)
       : owner_(owner), renderer_(renderer), mappedInput_(mappedInput), prefs_(prefs), canvas_(renderer) {}
 
   ToolsCanvas& canvas() override { return canvas_; }
-  Preferences& prefs() override { return prefs_; }
+  ToyboxSdPreferences& prefs() override { return prefs_; }
 
   void refresh(bool full = false) override {
     if (full) pendingFull_ = true;
@@ -212,11 +212,39 @@ class CrossNextHost : public ToolsHost {
 
   void topBar(const char* title, bool withHelp = false, const char* backLabel = "HUB",
               const char* corner = nullptr) override {
-    drawTopBar(canvas_, title, withHelp, backLabel, corner);
+    (void)backLabel;
+    if (owner_.drawsOwnStationeryFrame()) {
+      namespace paper = hellosticky::stationery;
+      const int width = renderer_.getScreenWidth();
+      const int helpWidth = withHelp ? 78 : 0;
+      paper::compactHeader(renderer_, title, "‹ Back", helpWidth);
+      const auto back = paper::compactBackBox();
+      backArea_ = freeink::ui::makeRect(back.x, back.y, back.w, back.h);
+      if (withHelp) {
+        const auto home = paper::compactHomeBox(width);
+        const hellosticky::bento::Box help{home.x - helpWidth, home.y, helpWidth - 8, home.h};
+        moreArea_ = freeink::ui::makeRect(help.x, help.y, help.w, help.h);
+        paper::button(renderer_, help, "More");
+      } else {
+        moreArea_ = {};
+      }
+      HeaderBackTapTarget::clear();
+      return;
+    }
+    pixelui::Header model;
+    model.title = title;
+    model.back = mappedInput_.hasTouch();
+    model.trailingLabel = corner;
+    if (withHelp) model.mark = freeink::ui::bitmapFromIcon(icon_reader_more_24);
+    pixelui::drawHeader(renderer_, model, &moreArea_);
+    const auto target = toybox::makeTarget(renderer_);
+    backArea_ = model.back ? pixelui::geometry(target.deviceContext()).back : freeink::ui::Rect{};
+    // KitGame routes raw taps so its Back can return from Rules/More to play.
+    HeaderBackTapTarget::clear();
   }
 
-  bool isHelpTap(int x, int y) const override { return tappedHelp(x, y, canvas_.width()); }
-  bool isBackTap(int x, int y) const override { return tappedBack(x, y); }
+  bool isHelpTap(int x, int y) const override { return moreArea_.contains(x, y); }
+  bool isBackTap(int x, int y) const override { return backArea_.contains(x, y); }
 
   int batteryPercent() const override {
     static const BatteryMonitor bat;
@@ -285,8 +313,9 @@ class CrossNextHost : public ToolsHost {
   Activity& owner_;
   GfxRenderer& renderer_;
   MappedInputManager& mappedInput_;
-  Preferences& prefs_;
+  ToyboxSdPreferences& prefs_;
   CrossNextCanvas canvas_;
+  freeink::ui::Rect backArea_{}, moreArea_{};
   int rot_ = 0;
   bool pendingFull_ = true;
   bool leaveRequested_ = false;
@@ -296,7 +325,7 @@ class CrossNextHost : public ToolsHost {
 }  // namespace
 
 struct ToyboxAppActivity::Impl {
-  Preferences prefs;
+  ToyboxSdPreferences prefs;
   CrossNextHost host;
   uint32_t lastTickMs = 0;
   uint32_t lastFlushMs = 0;
@@ -346,11 +375,23 @@ void ToyboxAppActivity::onExit() {
   Activity::onExit();
 }
 
+bool ToyboxAppActivity::drawsOwnStationeryFrame() const {
+  return BoardConfig::isSticky() && name == "Tower of Hanoi";
+}
+
 void ToyboxAppActivity::loop() {
   if (!impl_ || !app_) return;
+  if (drawsOwnStationeryFrame() && surfaceRevealed() && hellosticky::gameui::homeTapped(renderer, mappedInput)) return;
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-    shelf::leave(renderer, mappedInput);
+    if (!drawsOwnStationeryFrame()) {
+      shelf::leave(renderer, mappedInput);
+      return;
+    }
+    const auto back = hellosticky::stationery::compactBackBox();
+    app_->onTap(back.x + back.w / 2, back.y + back.h / 2);
+    if (impl_->host.consumeLeave()) shelf::leave(renderer, mappedInput);
+    else if (impl_->host.consumeNeedsRender()) requestUpdate();
     return;
   }
 

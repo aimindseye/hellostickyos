@@ -15,8 +15,8 @@
 #include <Arduino.h>
 #include "../Preferences.h"
 
-#include "ota_core.h"
-#include "unicode.h"
+#include "../ota_core.h"
+#include "../unicode.h"
 
 // Text size buckets. Each host maps these onto whatever fonts it has.
 enum TSize : uint8_t { TS_SMALL = 0, TS_MED = 1, TS_LARGE = 2, TS_HUGE = 3 };
@@ -264,7 +264,7 @@ class ToolsHost {
   // without them: the settings page then shows the version and nothing to press.
   virtual ota::Device* otaDevice() { return nullptr; }
   virtual ToolsCanvas& canvas() = 0;
-  virtual Preferences& prefs() = 0;
+  virtual ToyboxSdPreferences& prefs() = 0;
   // Re-render the active tool and push it to the panel. full=true forces an
   // absolute refresh (slower, clears ghosting) — use on screen changes.
   virtual void refresh(bool full = false) = 0;
@@ -877,7 +877,7 @@ class ToolApp {
   ToolsHost* _host = nullptr;
   ToolsHost& host() { return *_host; }
   ToolsCanvas& canvas() { return _host->canvas(); }
-  Preferences& prefs() { return _host->prefs(); }
+  ToyboxSdPreferences& prefs() { return _host->prefs(); }
 };
 
 // Rect hit-test shared by every tool.

@@ -1,5 +1,7 @@
 #include "ManualClockActivity.h"
 
+#include <BoardConfig.h>
+
 #include <HalClock.h>
 #include <I18n.h>
 
@@ -9,6 +11,7 @@
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "components/SideButtonNavigation.h"
+#include "hellosticky/stationery_shell.h"
 
 namespace fui = freeink::ui;
 namespace {
@@ -99,6 +102,8 @@ void ManualClockActivity::loop() {
   else if (e.action == Save)
     commit();
 }
+bool ManualClockActivity::drawsOwnStationeryFrame() const { return BoardConfig::isSticky(); }
+
 void ManualClockActivity::render(RenderLock&&) {
   renderer.clearScreen();
   auto target = toybox::makeTarget(renderer);
@@ -106,7 +111,12 @@ void ManualClockActivity::render(RenderLock&&) {
   const fui::InputSnapshot input{};
   toybox::Frame frame(target, target.deviceContext(), input, interactions, nullptr, toybox::headerStatus(renderer));
   toybox::Screen screen(frame);
-  frontdoor::begin(screen, tr(STR_CLOCK_MANUAL));
+  if (BoardConfig::isSticky()) {
+    pixelui::begin(screen);
+    hellosticky::stationery::mappedCompactHeader(renderer, tr(STR_CLOCK_MANUAL));
+  } else {
+    frontdoor::begin(screen, tr(STR_CLOCK_MANUAL));
+  }
   const auto b = screen.body();
   const bool wide = b.width > b.height;
   static constexpr StrId names[] = {StrId::STR_CLOCK_YEAR, StrId::STR_CLOCK_MONTH, StrId::STR_CLOCK_DAY,

@@ -1,12 +1,18 @@
 #include "WordleActivity.h"
 
+#include "hellosticky/hk_game_ui.h"
+
 #include <I18n.h>
+#include <HalStorage.h>
+#include <algorithm>
 #include <Memory.h>
 #include <esp_random.h>
 
 #include <cstdio>
 #include <cstring>
 
+#include "hellosticky/sd_paths.h"
+#include "hellosticky/study_gate.h"
 #include "../Shelf.h"
 #include "../ui/PixelMenuTheme.h"
 #include "components/SideButtonNavigation.h"
@@ -20,35 +26,49 @@ void WordleActivity::onEnter() {
   Activity::onEnter();
   toybox::ensureFonts(renderer);
   saveFailed = !store.load(state);
-  state.language = I18N.getLanguage() == Language::ES ? 1 : 0;
-  localized =
-      I18N.getLanguage() != Language::EN && I18N.getLanguage() != Language::ES && I18N.getLanguage() != Language::OOK;
-  // An unfinished resident game also accepts guesses from its SD vocabulary.
-  if (!localized && I18N.getLanguage() != Language::OOK) {
-    if (state.active && !state.game.over()) {
-      native.open(state.gameLanguage ? Language::ES : Language::EN);
-    } else {
-      localized = native.open(I18N.getLanguage());
-      if (localized) native.inheritStatistics(state.record);
-    }
-  }
-  if (localized) {
-    if (!native.available()) native.open(I18N.getLanguage());
-    saveFailed = native.persistenceFailed();
-    if (native.active()) state.letters = native.letters();
-    if (!native.supports(state.letters))
-      for (unsigned n = 2; n <= 6; ++n)
-        if (native.supports(n)) {
-          state.letters = n;
-          break;
+  HalFile file;
+  if (Storage.openFileForRead("WORDLE", hellosticky::sd::vocabulary(), file) && file.size() <= 32768) {
+    std::string line;
+    bool overlong = false;
+    auto addWord = [&] {
+      if (!overlong && line.size() == 5 &&
+          std::all_of(line.begin(), line.end(), [](char c) { return c >= 'A' && c <= 'Z'; })) {
+        vocabulary.push_back(line);
+      }
+      line.clear();
+      overlong = false;
+    };
+    char block[256];
+    for (int n = file.read(block, sizeof(block)); n > 0; n = file.read(block, sizeof(block))) {
+      for (int i = 0; i < n; ++i) {
+        char c = block[i];
+        if (c == '\r') continue;
+        if (c == '\n') {
+          addWord();
+          continue;
         }
+        if (line.size() == 5) overlong = true;
+        else line.push_back((c >= 'a' && c <= 'z') ? c - 'a' + 'A' : c);
+      }
+    }
+    addWord();
+    std::sort(vocabulary.begin(), vocabulary.end());
+    vocabulary.erase(std::unique(vocabulary.begin(), vocabulary.end()), vocabulary.end());
   }
+  // A saved game from the fork may contain a built-in answer. Only resume
+  // games whose answers still occur in the active SD vocabulary.
+  if (state.active && (state.game.letters() != 5 ||
+                       !std::binary_search(vocabulary.begin(), vocabulary.end(), state.game.answer()))) {
+    state.active = false;
+  }
+  state.letters = 5;
+  state.language = state.gameLanguage = 0;
   if (state.seed == 1 && !state.active && !state.record.played) state.seed = esp_random();
   lastSave = millis();
   requestUpdate();
 }
 void WordleActivity::save() {
-  if (!dirty || localized) return;
+  if (!dirty) return;
   saveFailed = !store.save(state);
   if (!saveFailed) dirty = false;
   lastSave = millis();
@@ -56,50 +76,24 @@ void WordleActivity::save() {
 void WordleActivity::prepareForSleep() { save(); }
 void WordleActivity::onExit() {
   save();
-  keyboard.close();
-  native.close();
   Activity::onExit();
 }
-void WordleActivity::play(bool replace) {
-  if (localized) {
-    if (!native.available()) {
-      message = tr(STR_LANGUAGE_UNAVAILABLE);
-      requestUpdate();
-      return;
-    }
-    if (native.active() && !native.over() && native.letters() != state.letters && !replace)
-      view = View::ConfirmNew;
-    else {
-      if (!keyboard.available() && !keyboard.begin(I18N.getLanguage())) {
-        message = tr(STR_LANGUAGE_UNAVAILABLE);
-        requestUpdate();
-        return;
-      }
-      if ((replace || !native.active() || native.over()) && !native.start(state.letters, esp_random())) return;
-      keyboard.clear();
-      keyboard.wordGame(native.letters());
-      view = View::Game;
-      saveFailed = native.persistenceFailed();
-      message = saveFailed ? tr(STR_WORDLE_SAVE_FAILED) : nullptr;
-    }
-    ready = false;
+void WordleActivity::play() {
+  if (vocabulary.empty()) {
+    message = "Add five-letter words to /sd/dicts/grade6_vocab.txt";
     requestUpdate();
     return;
   }
-  if (state.active && !state.game.over() &&
-      (state.game.letters() != state.letters || state.gameLanguage != state.language) && !replace)
-    view = View::ConfirmNew;
-  else {
-    if (replace || !state.active || state.game.over()) {
-      localwordle::record(state, replace);
-      localwordle::start(state);
-      if (I18N.getLanguage() != Language::OOK) native.open(state.gameLanguage ? Language::ES : Language::EN);
-      dirty = true;
-      save();
-    }
-    view = View::Game;
-    message = nullptr;
+  if (!state.active || state.game.over()) {
+    const auto index = esp_random() % vocabulary.size();
+    state.game.start(0, vocabulary[index].c_str());
+    state.active = true;
+    state.recorded = false;
+    dirty = true;
+    save();
   }
+  view = View::Game;
+  message = nullptr;
   ready = false;
   requestUpdate();
 }
@@ -108,8 +102,8 @@ void WordleActivity::submit() {
       [](void* context, const char* word) {
         auto& activity = *static_cast<WordleActivity*>(context);
         const auto& game = activity.state.game;
-        return localwordle::contains(game.letters(), word, activity.state.gameLanguage) ||
-               activity.native.acceptsBuiltin(game.letters(), word, activity.state.gameLanguage) ||
+        return std::binary_search(activity.vocabulary.begin(), activity.vocabulary.end(), word) ||
+               localwordle::contains(game.letters(), word, activity.state.gameLanguage) ||
                !std::memcmp(word, game.answer(), game.letters());
       },
       this);
@@ -124,6 +118,8 @@ void WordleActivity::submit() {
     case wordle::Game::Submit::Over:
       return;
     case wordle::Game::Submit::Won:
+      hellosticky::StudyGate::instance().awardGameWinCoins();
+      [[fallthrough]];
     case wordle::Game::Submit::Lost:
       localwordle::record(state);
       break;
@@ -133,35 +129,11 @@ void WordleActivity::submit() {
   dirty = true;
   save();
 }
+bool WordleActivity::drawsOwnStationeryFrame() const { return BoardConfig::isSticky(); }
+
 void WordleActivity::loop() {
-  const bool typing = ready && localized && view == View::Game && !native.over();
-  if (typing) keyboard.capture(mappedInput);
-  RenderLock lock(typing ? RenderLock::Mode::Try : RenderLock::Mode::Blocking);
-  if (!lock.ownsLock()) return;
-  if (typing) {
-    const auto key = keyboard.poll(mappedInput, false);
-    if (key != EmbeddedKeyboard::Event::None) {
-      if (key == EmbeddedKeyboard::Event::Cancel) {
-        view = View::Menu;
-        keyboard.close();
-        ready = false;
-        requestUpdate();
-        return;
-      }
-      if (key == EmbeddedKeyboard::Event::Changed) {
-        message = nullptr;
-        requestUpdate();
-      }
-      if (key == EmbeddedKeyboard::Event::Submit) {
-        const bool accepted = native.submit(keyboard.text());
-        saveFailed = native.persistenceFailed();
-        message = !accepted ? tr(STR_WORDLE_UNKNOWN) : saveFailed ? tr(STR_WORDLE_SAVE_FAILED) : nullptr;
-        if (accepted) keyboard.clear();
-        requestUpdate();
-      }
-      return;
-    }
-  }
+  RenderLock lock(*this);
+  if (surfaceRevealed() && hellosticky::gameui::homeTapped(renderer, mappedInput)) return;
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     save();
     if (view == View::Menu) {
@@ -169,8 +141,7 @@ void WordleActivity::loop() {
       return;
     }
     view = View::Menu;
-    keyboard.close();
-    ready = false;
+      ready = false;
     requestUpdate();
     return;
   }
@@ -182,8 +153,8 @@ void WordleActivity::loop() {
     tap.touchX = x;
     tap.touchY = y;
     const auto event = sidebuttons::route(interactions, tap, mappedInput, *this,
-                                          view != View::Game && view != View::HowTo && view != View::Lengths);
-    if (event.action == wordleui::ActionKeyboard && view == View::Game && !localized) {
+                                          view != View::Game && view != View::HowTo);
+    if (event.action == wordleui::ActionKeyboard && view == View::Game) {
       const auto key = wordleui::keyAt(keys, x, y);
       if (key != wordleui::kEnter) message = nullptr;
       if (key == wordleui::kEnter)
@@ -199,25 +170,9 @@ void WordleActivity::loop() {
       }
       if (event.value == 1) view = View::HowTo;
       if (event.value == 2) {
-        pendingLetters = state.letters;
-        view = View::Lengths;
+        message = "Grade 6 vocabulary uses five-letter words.";
       }
       ready = false;
-    } else if (event.action == wordleui::ActionLength && view == View::Lengths && event.value >= (localized ? 2 : 4) &&
-               event.value <= 6) {
-      pendingLetters = event.value;
-      ready = false;
-    } else if (event.action == wordleui::ActionApplyLength && view == View::Lengths) {
-      if (state.letters != pendingLetters) {
-        state.letters = pendingLetters;
-        dirty = true;
-        save();
-      }
-      view = View::Menu;
-      ready = false;
-    } else if (event.action == wordleui::ActionConfirm && view == View::ConfirmNew) {
-      play(true);
-      return;
     } else if (event.action == wordleui::ActionNext) {
       play();
       return;
@@ -240,45 +195,26 @@ void WordleActivity::render(RenderLock&&) {
     case View::Menu: {
       wordleui::MenuModel model;
       model.record = &state.record;
-      if (localized) {
-        model.localized = &native;
-        model.record = &native.statistics();
-      }
       model.letters = state.letters;
       model.language = state.language;
       model.resume = state.gameLanguage == state.language && state.active && !state.game.over() &&
                      state.game.letters() == state.letters;
-      model.state = saveFailed ? tr(STR_WORDLE_SAVE_FAILED) : "";
-      if (localized && !native.available()) model.state = tr(STR_LANGUAGE_UNAVAILABLE);
-      if (localized) model.resume = native.active() && !native.over() && native.letters() == state.letters;
+      model.state = message ? message : saveFailed ? tr(STR_WORDLE_SAVE_FAILED) : "";
       wordleui::buildMenu(screen, model, work);
       break;
     }
     case View::Game: {
-      if (localized) {
-        wordleui::buildNativeGame(screen, native, message, work, keyboard);
-        break;
-      }
       char label[20];
       std::snprintf(label, sizeof(label), tr(STR_WORDLE_LETTERS), state.game.letters());
       keys = wordleui::buildGame(screen, {&state.game, label, message, true, state.gameLanguage}, work);
       break;
     }
     case View::HowTo:
-      wordleui::buildHowTo(screen, localized);
-      break;
-    case View::Lengths:
-      if (localized)
-        wordleui::buildNativeLengths(screen, native, pendingLetters, work);
-      else
-        wordleui::buildLengths(screen, pendingLetters, work);
-      break;
-    case View::ConfirmNew:
-      wordleui::buildConfirm(screen, work);
+      wordleui::buildHowTo(screen, false);
       break;
   }
   toybox::reportOverflow(interactions, "Wordle", &renderer);
+  if (BoardConfig::isSticky()) hellosticky::gameui::drawCompactGameHeader(renderer, "Wordle");
   ready = true;
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-  if (localized && view == View::Game) keyboard.didPaint();
 }

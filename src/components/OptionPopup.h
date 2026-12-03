@@ -92,6 +92,8 @@ class OptionPopup {
     activate(currentIndex, std::move(onSelect));
   }
 
+  void useBottomSheet() { bottomSheet = true; }
+
   bool handleInput(MappedInputManager& input, const std::function<void()>& requestUpdate) {
     if (!active) return false;
 
@@ -240,7 +242,7 @@ class OptionPopup {
     const auto& metrics = UITheme::getInstance().getMetrics();
     const int count = static_cast<int>(ownedStrings.size());
 
-    if (chrome::lightHeader) {
+    if (chrome::lightHeader && !bottomSheet) {
       lightui::ChoiceMenu menu;
       menu.title = title.c_str();
       menu.headline = headline.c_str();
@@ -295,7 +297,7 @@ class OptionPopup {
     props.styles = fui::defaultPopupStyles();
     props.styles.normal.border = fui::Paint::solid(fui::Color::Black);
     props.styles.normal.borderWidth = pixelui::kBorder;
-    props.styles.normal.radius = 0;
+    props.styles.normal.radius = bottomSheet ? 12 : 0;
     props.styles.selected = props.styles.normal;
     props.styles.focused = props.styles.normal;
     props.styles.active = props.styles.normal;
@@ -306,7 +308,8 @@ class OptionPopup {
     // old max-text-width sizing is gone, long labels wrap inside the buttons.
     const fui::Rect screen = device.safeRect();
     const int16_t width =
-        fui::clampI16(std::min<int>(screen.width * 3 / 4, screen.width - metrics.optionPopupDialogSideMargin * 2));
+        fui::clampI16(bottomSheet ? screen.width - 72 :
+                      std::min<int>(screen.width * 3 / 4, screen.width - metrics.optionPopupDialogSideMargin * 2));
     if (count > MAX_PAGE_OPTIONS)
       props.buttonHeight =
           fui::clampI16(std::max(int(props.buttonHeight), 2 * int(target.lineHeight(pixelui::kSmall)) + 12));
@@ -341,7 +344,8 @@ class OptionPopup {
       options[i].value = static_cast<int16_t>(first + i);
       options[i].state = first + i == selectedIndex ? fui::StateFocused : fui::StateNormal;
     }
-    const fui::Rect dialogRect = fui::centeredRect(screen, fui::Size{width, fui::clampI16(height)});
+    fui::Rect dialogRect = fui::centeredRect(screen, fui::Size{width, fui::clampI16(height)});
+    if (bottomSheet) dialogRect.y = std::max<int>(screen.y, screen.bottom() - 34 - height);
 
     // Chrome guard first, options after: route() scans newest-first, so the
     // option buttons win inside the dialog and the guard absorbs the rest.
@@ -393,11 +397,13 @@ class OptionPopup {
     onSelectCallback = std::move(onSelect);
     message.clear();
     messageLineLimit = 0;
+    bottomSheet = false;
     uiReady = false;
     active = count > 0;
   }
 
   bool active = false;
+  bool bottomSheet = false;
   std::string title;
   std::string headline;
   std::string message;

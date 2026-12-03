@@ -94,13 +94,16 @@ void setup(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const auto features = rect(about.x, about.y, about.width, about.height - configH - UI_GAP);
   frame(s, features);
   const int infoW = wide ? features.width : features.width * 59 / 100;
-  text(s, rect(features.x + UI_INSET, features.y + 8, features.width - UI_INSET * 2, 24), tr(STR_PET_TRAITS),
-       wide ? 3 : 0);
-  prose(s, rect(features.x + UI_INSET, features.y + 36, infoW - UI_INSET - 6, features.height - 44),
-        description(m.choice), wide ? 3 : 4);
-  if (!wide)
-    art(s, m, rect(features.x + infoW, features.y + 12, features.width - infoW - UI_INSET, features.height - 24),
-        3 + unsigned(m.choice) * 16, icon_cat_animals_32, false);
+  const bool canBegin = m.writable && m.clockKnown && !m.historyChanged;
+  text(s, rect(features.x + UI_INSET, features.y + 8, features.width - UI_INSET * 2, 24),
+       canBegin || wide ? tr(STR_PET_TRAITS) : tr(STR_PET_BEGIN), wide ? 3 : 0);
+  if (canBegin || wide) {
+    prose(s, rect(features.x + UI_INSET, features.y + 36, infoW - UI_INSET - 6, features.height - 44),
+          description(m.choice), wide ? 3 : 4);
+    if (!wide)
+      art(s, m, rect(features.x + infoW, features.y + 12, features.width - infoW - UI_INSET, features.height - 24),
+          3 + unsigned(m.choice) * 16, icon_cat_animals_32, false);
+  }
   const auto configuration = rect(about.x, features.bottom() + UI_GAP, about.width, configH);
   const bool inverse = button(s, w, configuration, "", OpenSettings);
   const int mark = wide ? 28 : 34;
@@ -111,8 +114,14 @@ void setup(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const int copyX = configuration.x + UI_INSET + mark + 12, copyW = configuration.right() - UI_INSET - 44 - copyX;
   std::snprintf(w.label, sizeof(w.label), tr(STR_PET_DIFFICULTY_VALUE), modeName(m.selectedMode));
   text(s, rect(copyX, configuration.y + 4, copyW, configH - 8), w.label, wide ? 3 : 0, inverse);
-  button(s, w, rect(r.x, r.bottom() - footerH, r.width, footerH), tr(STR_PET_BEGIN), Start, 0, true,
-         &extra_dashboard_play_64, m.writable && m.clockKnown && !m.historyChanged);
+  const auto footer = rect(r.x, r.bottom() - footerH, r.width, footerH);
+  button(s, w, footer, tr(STR_PET_BEGIN), Start, 0, true, &extra_dashboard_play_64, canBegin);
+  if (!canBegin && !wide) {
+    const char* reason = !m.clockKnown ? tr(STR_PET_CLOCK_REQUIRED)
+                         : m.historyChanged ? tr(STR_PET_HISTORY_FAILED) : tr(STR_PET_SAVE_FAILED);
+    prose(s, rect(features.x + UI_INSET, features.y + 36, features.width - 2 * UI_INSET, features.height - 44),
+          reason, 3);
+  }
 }
 void settings(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const bool wide = r.width > r.height;

@@ -75,6 +75,7 @@ class Activity {
   // Exclusive storage activities suspend global controls and normal activity
   // transitions so no filesystem code races a raw SD-card owner.
   virtual bool requiresExclusiveStorageLoop() const { return false; }
+  virtual bool drawsOwnStationeryFrame() const { return false; }
   virtual bool isReaderActivity() const { return false; }
   virtual bool hasReadingOverlay() const { return false; }
   virtual bool suppressesEdgeSwipeIndicator() const { return false; }

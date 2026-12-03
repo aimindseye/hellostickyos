@@ -149,7 +149,40 @@ uint8_t pickerRowForZone(uint8_t zone) {
   return zone;
 }
 
+namespace {
+uint8_t parentIndex = 255;
+}
+
+bool setParentTimezone(std::string_view zone) {
+  parentIndex = 255;
+  struct Alias { std::string_view iana; std::string_view city; };
+  constexpr Alias aliases[] = {
+      {"America/New_York", "New York / Toronto"}, {"America/Toronto", "New York / Toronto"},
+      {"America/Chicago", "Chicago / Winnipeg"}, {"America/Denver", "Denver / Edmonton"},
+      {"America/Phoenix", "Phoenix"}, {"America/Los_Angeles", "Los Angeles / Vancouver"},
+      {"America/Anchorage", "Anchorage"}, {"Pacific/Honolulu", "Honolulu"},
+      {"Europe/London", "London / Dublin / Lisbon"}, {"Europe/Paris", "Berlin / Paris / Madrid / Rome"},
+      {"Asia/Kolkata", "India / Colombo"}, {"Australia/Sydney", "Sydney / Melbourne"},
+      {"Etc/UTC", "UTC"},
+  };
+  for (const auto& alias : aliases) {
+    if (zone == alias.iana) {
+      zone = alias.city;
+      break;
+    }
+  }
+  for (size_t i = 0; i < TABLE_COUNT; ++i) {
+    if (zone != TABLE[i].name) continue;
+    parentIndex = static_cast<uint8_t>(i);
+    return true;
+  }
+  return false;
+}
+
+bool hasParentTimezone() { return parentIndex != 255; }
+
 uint8_t activeIndex() {
+  if (parentIndex != 255) return parentIndex;
   if (SETTINGS.clockTimezone < TABLE_COUNT) return SETTINGS.clockTimezone;
   // Legacy migration: the retired quarter-hour setting was a FIXED offset,
   // and users in DST regions set their current wall offset (the daylight one,
@@ -185,6 +218,10 @@ void formatOffset(const uint8_t index, char* buf, const size_t bufSize) {
 }
 
 void applyToClock() {
+  if (parentIndex != 255) {
+    halClock.setTimezone(TABLE[parentIndex].posixTz);
+    return;
+  }
   const TimezoneInfo& tz = TABLE[activeIndex()];
   if (SETTINGS.clockDst == CrossPointSettings::CLOCK_DST_AUTO) {
     halClock.setTimezone(tz.posixTz);

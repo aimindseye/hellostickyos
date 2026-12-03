@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 // Curated IANA-style timezone list for the clock. Each entry carries the POSIX
 // TZ rule newlib applies in localtime_r(), so zones with daylight saving get
@@ -35,6 +36,8 @@ void formatOffset(uint8_t index, char* buf, size_t bufSize);
 
 // Push the active zone's TZ rule into HalClock. Call once at boot after
 // settings load, and again whenever clockTimezone changes.
+bool setParentTimezone(std::string_view zone);
+bool hasParentTimezone();
 void applyToClock();
 
 }  // namespace timezones

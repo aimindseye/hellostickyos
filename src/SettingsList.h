@@ -466,7 +466,7 @@ inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* regist
       *it = buildSleepHighlightFontSetting(registry);
     }
   }
-  if (dictionaries) {
+  if (dictionaries && !BoardConfig::isSticky()) {
     // Insert at the end of the Reader category (just before the first Controls entry).
     auto it =
         std::find_if(v.begin(), v.end(), [](const SettingInfo& s) { return s.category == StrId::STR_CAT_CONTROLS; });

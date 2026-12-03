@@ -1,3 +1,17 @@
+<!-- hellostickyos-changelog -->
+# HelloStickyOS change log
+
+## Pre-alpha source snapshot
+
+- Added the child-focused launcher, common theme, and SD-backed book, deck, and Tutor loading.
+- Added the Reader Library's Opened, Unopened, and Bookmarks views and a shared Back and Home layout.
+- Added PIN-protected Parent Setup, Study-to-Play, quiet hours, and the PET Star Coin Shop.
+- Curated Games Shelf and documented firmware builds and device testing.
+
+The history below comes from the upstream firmware.
+
+---
+
 # CrossNext changes
 
 ## Sticky v1.4.11 — 2026-11-11

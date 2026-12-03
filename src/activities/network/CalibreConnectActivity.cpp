@@ -1,5 +1,7 @@
 #include "CalibreConnectActivity.h"
 
+#include <BoardConfig.h>
+
 #include <ESPmDNS.h>
 #include <FontCacheManager.h>
 #include <GfxRenderer.h>
@@ -13,6 +15,7 @@
 #include "apps_local/ui/NetworkLandscape.h"
 #include "apps_local/ui/PixelMenuTheme.h"
 #include "components/UITheme.h"
+#include "hellosticky/stationery_shell.h"
 #include "fontIds.h"
 #include "util/DeviceHostname.h"
 #include "util/TaskWatchdog.h"
@@ -116,7 +119,8 @@ void CalibreConnectActivity::startWebServer() {
 
 void CalibreConnectActivity::loop() {
   if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
-    exitRequested = true;
+    finish();
+    return;
   }
 
   if (webServer && webServer->isRunning()) {
@@ -183,6 +187,8 @@ void CalibreConnectActivity::loop() {
   }
 }
 
+bool CalibreConnectActivity::drawsOwnStationeryFrame() const { return BoardConfig::isSticky(); }
+
 void CalibreConnectActivity::render(RenderLock&&) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto pageWidth = renderer.getScreenWidth();
@@ -190,7 +196,10 @@ void CalibreConnectActivity::render(RenderLock&&) {
 
   renderer.clearScreen();
 
-  pixelui::drawHeader(renderer, tr(STR_CALIBRE_WIRELESS), I18N.getLanguage() != Language::EN);
+  if (BoardConfig::isSticky())
+    hellosticky::stationery::mappedCompactHeader(renderer, tr(STR_CALIBRE_WIRELESS));
+  else
+    pixelui::drawHeader(renderer, tr(STR_CALIBRE_WIRELESS), I18N.getLanguage() != Language::EN);
   const auto height = renderer.getLineHeight(UI_10_FONT_ID);
   const auto top = (pageHeight - height) / 2;
 

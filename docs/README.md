@@ -1,3 +1,12 @@
+<!-- hellostickyos-reference -->
+# HelloStickyOS documentation
+
+Start with the [child guide](hellostickyos/child-guide.md), [parent guide](hellostickyos/parent-guide.md), [SD card setup](hellostickyos/sd-card.md), and [build and test guide](hellostickyos/build-and-test.md).
+
+The original CrossNext index below describes inherited engineering references and upstream features. See the [HelloStickyOS README](../README.md) for this firmware.
+
+---
+
 # What is in docs/
 
 This directory includes CrossNext documentation and inherited CrossPlay and

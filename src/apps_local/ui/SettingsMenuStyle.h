@@ -13,7 +13,7 @@ inline void styleRows(freeink::ui::ListProps& p, bool boxed = false) {
   p.labelText.bold = false;
   p.labelText.maxLines = 3;
   p.subtitleText.font = 3;
-  p.subtitleText.maxLines = 3;
+  p.subtitleText.maxLines = 2;
   p.valueText.font = 0;
   p.valueText.maxLines = 3;
   p.headerText.font = 0;
@@ -29,6 +29,9 @@ inline void styleRows(freeink::ui::ListProps& p, bool boxed = false) {
     p.toggleWidth = p.toggleHeight = 38;
     p.rowStyles = toybox::rowStyles();
     p.rowStyles.normal.borderWidth = 1;
+    p.rowRadius = p.rowStyles.normal.radius = hellosticky::stationery::cornerRadius;
+    p.rowGap = 6;
+    hellosticky::stationery::outlinedSelection(p.rowStyles);
     p.rowStyles.focused = p.rowStyles.active = p.rowStyles.selected;
     p.selectionMarker = freeink::ui::SelectionMarker::None;
     p.separatorPaint = freeink::ui::Paint::solid(freeink::ui::Color::Transparent);
@@ -55,8 +58,8 @@ inline void styleRows(freeink::ui::ListProps& p, bool boxed = false) {
 }
 template <typename Screen>
 void drawRows(Screen& screen, freeink::ui::ListProps& props, bool home) {
-  if (home && chrome::lightHeader)
-    freeink::ui::list(screen.frame(), screen.body(), props);
+  if (chrome::lightHeader)
+    screen.list(props);
   else
     pixelui::list(screen, props, false, true, pixelui::kBorder, true, !home);
 }

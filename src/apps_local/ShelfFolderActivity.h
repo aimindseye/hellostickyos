@@ -27,12 +27,18 @@ class ShelfFolderActivity final : public Activity {
 
   void onEnter() override;
   void onExit() override;
+  bool drawsOwnStationeryFrame() const override;
   // The folder routes right swipes to Back or paging according to its page.
   bool allowsEdgeBack() const override { return false; }
   void loop() override;
   void render(RenderLock&&) override;
 
  private:
+  bool usesGameShelf() const;
+  void loopGameShelf();
+  void renderGameShelf();
+  int gameDetail = -1;
+  bool showingHelp = false;
   // Fills the row arrays with one page of the list, starting at row `first`.
   void buildPage(int first, int count);
 

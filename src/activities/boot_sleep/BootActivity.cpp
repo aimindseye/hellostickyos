@@ -5,6 +5,8 @@
 
 #include "apps_local/ui/ToyboxFonts.h"
 #include "fontIds.h"
+#include "hellosticky/hk_screens.h"
+#include "hellosticky/hk_study_tutor.h"
 #include "images/Logo120.h"
 
 void BootActivity::onEnter() {
@@ -15,6 +17,11 @@ void BootActivity::onEnter() {
 
   renderer.clearScreen();
   toybox::ensureFonts(renderer);
+  hellosticky::screens::renderSplash(renderer);
+  hellosticky::applyStationeryChrome(renderer, true);
+  renderer.displayBuffer();
+  return;
+  // Fallback layout below:
   renderer.drawImage(Logo120, (pageWidth - 120) / 2, pageHeight / 2 - 90, 120, 120);
   renderer.drawCenteredText(toybox::kUiFontId, pageHeight / 2 + 42, tr(STR_CROSSNEXT));
   renderer.drawCenteredText(SMALL_FONT_ID, pageHeight / 2 + 86, tr(STR_BOOTING));
