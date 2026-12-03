@@ -472,8 +472,9 @@ CardLayout cardLayout(const fui::DeviceContext& device, bool answer, bool, bool 
       out.ratings[n] =
           fui::makeRect(b.x + n % 2 * (b.width + 12) / 2, b.bottom() - 188 + n / 2 * 100, (b.width - 12) / 2, 88);
   }
-  out.summary = answer ? fui::makeRect(out.face.x + 12, out.face.y + 8, out.face.width - 24, 94) : fui::Rect{};
-  out.content = out.face.inset(fui::Insets{int16_t(answer ? 152 : 48), 14, 48, 14});
+  const int summaryHeight = stationery ? 58 : 94;
+  out.summary = answer ? fui::makeRect(out.face.x + 12, out.face.y + 8, out.face.width - 24, summaryHeight) : fui::Rect{};
+  out.content = out.face.inset(fui::Insets{int16_t(answer ? summaryHeight + 58 : 48), 14, 48, 14});
   const int pagerWidth = std::min(224, int(out.face.width) - 8);
   out.pager = fui::makeRect(out.face.x + (out.face.width - pagerWidth) / 2, out.face.bottom() - 40, pagerWidth, 32);
   if (hasPhoto) {
@@ -502,9 +503,14 @@ void buildCard(toybox::Screen& screen, const CardModel& m, bool stationery) {
   const auto l = cardLayout(screen.device(), m.answer, m.canUndo, m.hasPhoto, stationery);
   const bool wide = b.width > b.height;
   char label[160];
-  pixelui::text(screen.target(), fui::makeRect(b.x, b.y, b.width * 2 / 3, 32), m.deck, 0);
   std::snprintf(label, sizeof(label), tr(STR_FLASH_LEFT), m.remaining);
-  fittext::draw(screen.target(), fui::makeRect(b.x + b.width * 2 / 3, b.y, b.width / 3, 32), label, 4, 1,
+  const int countWidth = stationery ? screen.target().measureText(4, label, fui::TextStyle{}).width + 12 : b.width / 3;
+  const int titleWidth = b.width - countWidth;
+  if (stationery)
+    fittext::draw(screen.target(), fui::makeRect(b.x, b.y, titleWidth, 38), m.deck, 4, 2);
+  else
+    pixelui::text(screen.target(), fui::makeRect(b.x, b.y, titleWidth, 32), m.deck, 0);
+  fittext::draw(screen.target(), fui::makeRect(b.x + titleWidth, b.y, countWidth, 32), label, 4, 1,
                 fui::TextAlign::Right);
   if (!m.answer) {
     dashboard::bar(screen, fui::makeRect(b.x, b.y + 40, wide ? l.face.width : b.width, 12), m.fresh,
@@ -518,12 +524,13 @@ void buildCard(toybox::Screen& screen, const CardModel& m, bool stationery) {
     size_t n = std::min<size_t>(80, std::strlen(m.question));
     while (n && ((uint8_t(m.question[n]) & 0xc0) == 0x80)) --n;
     std::snprintf(label, sizeof(label), "%.*s", int(n), m.question);
-    fittext::draw(screen.target(), l.summary, label, 4, 3, fui::TextAlign::Center);
+    fittext::draw(screen.target(), l.summary, label, 4, stationery ? 2 : 3, fui::TextAlign::Center);
     screen.target().line({int16_t(l.face.x + 12), int16_t(l.summary.bottom() + 8)},
                          {int16_t(l.face.right() - 12), int16_t(l.summary.bottom() + 8)}, 1, dashboard::ink);
   }
-  pixelui::text(screen.target(), fui::makeRect(l.face.x + 14, l.face.y + (m.answer ? 116 : 10), l.face.width - 28, 30),
-                m.answer ? tr(STR_FLASH_ANSWER) : tr(STR_FLASH_QUESTION), 0);
+  const int captionY = m.answer ? l.summary.bottom() + 14 : l.face.y + 10;
+  pixelui::text(screen.target(), fui::makeRect(l.face.x + 14, captionY, l.face.width - 28, 30),
+                m.answer ? tr(STR_FLASH_ANSWER) : tr(STR_FLASH_QUESTION), pixelui::kSmall);
   if (m.pages > 1) {
     const auto nav = pageui::draw(screen.target(), l.pager, m.page + 1, m.pages, 3, 32);
     if (m.page > 0)
@@ -540,7 +547,8 @@ void buildCard(toybox::Screen& screen, const CardModel& m, bool stationery) {
                                     wide ? l.reveal.width : b.width, wide ? 52 : 40);
     fittext::draw(screen.target(), copy, tr(STR_FLASH_THINK), 4, wide ? 2 : 1, fui::TextAlign::Center);
     screen.frame().hit(l.reveal, flashui::Reveal);
-    dashboard::action(screen.target(), l.reveal, tr(STR_UI_SHOW_ANSWER_A74BF3), &extra_dashboard_eye_32, true);
+    dashboard::action(screen.target(), l.reveal, tr(STR_UI_SHOW_ANSWER_A74BF3), &extra_dashboard_eye_32, true,
+                      stationery ? pixelui::kSmall : pixelui::kBody);
     if (m.canUndo) dashboard::action(screen.target(), l.undo, tr(STR_FLASH_UNDO_LAST), &extra_dashboard_undo_32);
     return;
   }

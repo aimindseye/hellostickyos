@@ -1,11 +1,15 @@
 #pragma once
 
 #include <ArduinoJson.h>
+#include <BoardConfig.h>
 #include <HalStorage.h>
 #include <NetworkUdp.h>
 #include <WebServer.h>
+#if !FREEINK_DEVICE_STICKY
 #include <WebSocketsServer.h>
+#endif
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -20,6 +24,7 @@ struct FileInfo {
 
 class CrossPointWebServer {
  public:
+#if !FREEINK_DEVICE_STICKY
   struct WsUploadStatus {
     bool inProgress = false;
     size_t received = 0;
@@ -46,6 +51,7 @@ class CrossPointWebServer {
     std::unique_ptr<uint8_t[]> buffer;
     size_t bufferPos = 0;
   } upload;
+#endif
 
   // WHICH SURFACE this server exposes. Three, not a boolean, because the reason
   // the old flag existed applies again with a different answer.
@@ -63,7 +69,9 @@ class CrossPointWebServer {
   // list) and WebDAV over the whole card, all reachable from a code printed on
   // a screen. It serves one page and takes one upload.
   enum class Surface : uint8_t {
+#if !FREEINK_DEVICE_STICKY
     Full,            // the reader's web UI: file manager, settings, WebDAV, WebSocket
+#endif
     DeveloperOnly,   // /api/dev/* and nothing else
     WallpapersOnly,  // GET /w, its script, and PUT /w/upload. No dev routes either.
     // NotesOnly exists for the same reason one step further again: the Notes
@@ -75,7 +83,11 @@ class CrossPointWebServer {
     NotesOnly,
   };
 
+#if FREEINK_DEVICE_STICKY
+  explicit CrossPointWebServer(Surface surface);
+#else
   explicit CrossPointWebServer(Surface surface = Surface::Full);
+#endif
 
   // The one file the NotesOnly surface reads and writes, and the name to show
   // on the page. Set before begin(); the client never names either, which
@@ -109,7 +121,9 @@ class CrossPointWebServer {
   // Check if server is running
   bool isRunning() const { return running; }
 
+#if !FREEINK_DEVICE_STICKY
   WsUploadStatus getWsUploadStatus() const;
+#endif
 
   // An HTTP upload holds handleClient() until its body is read, so this is polled on each chunk.
   // Returning true drops the client: the upload aborts and its partial file is removed.
@@ -120,14 +134,21 @@ class CrossPointWebServer {
 
  private:
   std::unique_ptr<WebServer> server = nullptr;
+#if !FREEINK_DEVICE_STICKY
   std::unique_ptr<WebSocketsServer> wsServer = nullptr;
+#endif
+
   bool running = false;
-  const Surface surface = Surface::Full;
+  const Surface surface;
   std::string notesPath;
   std::string notesName;
   bool notesIsList = true;
   bool notesChanged = false;
+#if FREEINK_DEVICE_STICKY
+  static constexpr bool isFull() { return false; }
+#else
   bool isFull() const { return surface == Surface::Full; }
+#endif
   bool isDev() const { return surface == Surface::DeveloperOnly; }
   bool isWallpapers() const { return surface == Surface::WallpapersOnly; }
   bool isNotes() const { return surface == Surface::NotesOnly; }
@@ -152,6 +173,7 @@ class CrossPointWebServer {
   std::function<bool()> uploadCancelCheck;
   bool dropUploadIfCancelled() const;
 
+#if !FREEINK_DEVICE_STICKY
   // WebSocket upload state
   void onWebSocketEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length);
   static void wsEventCallback(uint8_t num, WStype_t type, uint8_t* payload, size_t length);
@@ -161,6 +183,7 @@ class CrossPointWebServer {
   void scanFiles(const char* path, const std::function<void(FileInfo)>& callback) const;
   String formatFileSize(size_t bytes) const;
   bool isEpubFile(const String& filename) const;
+#endif
 
   // Request handlers
   void handleRoot() const;
@@ -175,12 +198,14 @@ class CrossPointWebServer {
   // connection) if a write stalls. Caller sets headers/content-length and
   // closes the file.
   void streamFileToClient(HalFile& file) const;
+#if !FREEINK_DEVICE_STICKY
   void handleUpload(UploadState& state) const;
   void handleUploadPost(UploadState& state) const;
   void handleCreateFolder() const;
   void handleRename() const;
   void handleMove() const;
   void handleDelete() const;
+#endif
 
   // Settings handlers
   void handleSettingsPage() const;

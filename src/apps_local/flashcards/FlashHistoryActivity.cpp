@@ -16,6 +16,7 @@
 #include "../ui/PageIndicator.h"
 #include "../ui/PixelMenuTheme.h"
 #include "CrossPointSettings.h"
+#include "DeckTitle.h"
 #include "FlashSettingsActivity.h"
 #include "components/SideButtonNavigation.h"
 namespace fui = freeink::ui;
@@ -60,7 +61,9 @@ void FlashHistoryActivity::addDeck(const char* directory) {
     return;
   }
   flashcards::DeckInfo d;
-  if (catalog.describe(directory, d, false)) decks.push_back(std::move(d));
+  if (!catalog.describe(directory, d, false)) return;
+  if (BoardConfig::isSticky()) d.name = flashcards::displayDeckTitle(d.name);
+  decks.push_back(std::move(d));
 }
 void FlashHistoryActivity::discover(const char* root) {
   HalFile folder = Storage.open(root);

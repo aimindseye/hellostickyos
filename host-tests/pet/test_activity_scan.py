@@ -29,6 +29,9 @@ def method(name):
 prefix = method("action").split("  switch (action) {", 1)[0]
 prefix += "  if (action == petui::Back) back();\n}\n"
 methods = "\n".join(method(n) for n in ["scan", "finishScan", "updateHabits", "archiveDraft", "updateCare", "commit", "back", "show", "beginRestTransition", "drawPetArt", "nextTab", "changeTab", "createCompanion", "react", "acknowledge", "wakeBeforeCare"])
+enter = method("onEnter")
+load_profile = enter[enter.index("  loaded = store.load("):enter.index("  historyStore.load(")]
+
 program = r'''
 #include <HalStorage.h>
 #include "src/apps_local/pet/PetReadingDisplay.h"
@@ -61,6 +64,16 @@ struct CareResult { uint8_t hygieneBefore=0,hygieneAfter=0,joyBefore=0,joyAfter=
 }
 namespace shelf { void leave(int, int) {} }
 struct Settings { bool weekStartsSunday = false; } SETTINGS;
+struct BoardConfig {
+  static inline bool sticky = false;
+  static bool isSticky() { return sticky; }
+};
+namespace hellosticky {
+struct StudyGate {
+  static StudyGate instance() { return {}; }
+  void awardGameWinCoins() {}
+};
+}
 uint32_t fakeNow=1000;
 inline uint32_t millis() { return fakeNow; }
 namespace readingstats { enum class ScanResult { Record, More, Finished, Error }; }
@@ -78,6 +91,7 @@ struct ProfileStore {
   pet::Store real;
   bool failOnce = false;
   unsigned saves = 0;
+  bool load(pet::Profile& p, bool& writable) { return real.load(p, writable); }
   bool save(pet::Profile& p, bool writable) {
     ++saves;
     if (failOnce) { failOnce = false; return false; }
@@ -133,6 +147,8 @@ struct PetActivity {
   petui::ReadingDisplay readingDisplay=petui::ReadingDisplay::Project;
   petui::NoticeKind noticeKind=petui::NoticeKind::Information;
   void syncCollectionArt() {}
+  void loadProfile();
+  void applyShopInventory() { draft = profile; }
   void beginRestTransition();
   void show(pet::View);
   void feedAction(int value);
@@ -163,6 +179,7 @@ struct PetActivity {
 feed = method("action").split("    case petui::Feed:\n",1)[1].split("    case petui::Stroke:",1)[0]
 touch=method("action").split("    case petui::TouchCompanion:\n",1)[1].split("    case petui::OpenAlbum:",1)[0]
 program += "void PetActivity::touchAction() {\n" + touch + "}\n"
+program += "void PetActivity::loadProfile() {\n" + load_profile + "}\n"
 program += methods + prefix + "void PetActivity::feedAction(int value) { draft=profile;\n" + feed + "}\n"
 for name, case, following, args in [('foodPageAction','FoodPage','SelectFood','int value'),('openFoodAction','OpenFood','FoodPage','')]:
     body=method("action").split("    case petui::"+case+":\n",1)[1].split("    case petui::"+following+":",1)[0]
@@ -209,6 +226,22 @@ void seed(PetActivity& app, bool egg=false) {
   if(!egg)app.readings.records.push_back(reading(app.profile.lastReadAt-1200,1200));
 }
 int main() {
+  for (const auto mode : {pet::Mode::Normal, pet::Mode::Hard, pet::Mode::Extreme}) {
+    PetActivity app;
+    seed(app);
+    app.profile.mode = mode;
+    assert(app.store.real.save(app.profile, true));
+    BoardConfig::sticky = true;
+    app.loadProfile();
+    BoardConfig::sticky = false;
+    assert(app.loaded && app.profile.mode == pet::Mode::Relaxed);
+    app.readingTimeline.begin(app.profile, app.scanNow);
+    app.scan();
+    assert(app.reconciled && app.profile.lifeStatus == pet::LifeStatus::Active);
+    assert(app.profile.readingSeconds == 1200 && app.history.count == 0);
+    pet::Profile saved;
+    assert(app.store.real.load(saved, app.writable) && saved.mode == pet::Mode::Relaxed);
+  }
   {
     auto owned=std::make_unique<PetActivity>(); auto& app=*owned;
     app.profile.created=true; app.viewRevision=10;
@@ -510,12 +543,15 @@ int main() {
     assert(app.updateHabits() && app.draft.streak==4 && app.draft.sharedDays==4);
     app.summary.dailySeconds[4]=900;
     assert(app.updateHabits() && app.draft.streak==5 && app.draft.sharedDays==5);
+    app.profile.readingSeconds = pet::stageStart(pet::Stage::Juvenile);
     app.ready=true;
     for(auto panel : {pet::View::Care,pet::View::Games,pet::View::Home}) {
       app.view=panel;
       const auto sequence=app.profile.sequence;
       app.action(petui::Back);
-      assert(app.view==pet::View::Dashboard && app.tab==pet::Tab::Pet);
+      const bool fromGames = panel == pet::View::Games;
+      assert(app.view == (fromGames ? pet::View::Care : pet::View::Dashboard));
+      assert(app.tab == (fromGames ? pet::Tab::Care : pet::Tab::Pet));
       assert(app.profile.sequence==sequence);
     }
   }

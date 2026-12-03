@@ -194,6 +194,9 @@ struct ListProps {
   bool toggleCheckbox = false;
   ListLayoutCache* layoutCache = nullptr;
   uint64_t layoutContext = 0;
+  // Optional inline formatting, using the list's geometry and resolved foreground.
+  void (*drawLabel)(void*, DrawTarget&, Rect, TextStyle, const ListItem&) = nullptr;
+  void* drawLabelCtx = nullptr;
 };
 
 // Stateful companion to the immediate-mode list helpers in FreeInkUICore.h:
@@ -842,15 +845,15 @@ void list(Frame<MaxInteractions>& frame, Rect rect, const ListProps& props) {
     if (props.rtl) labelX = static_cast<int16_t>(band.right() - availW);
 
     if (props.rtl && !props.centerSingleLine) labelStyle.align = TextAlign::Right;
+    if (!item.subtitle && props.centerSingleLine) labelStyle.align = TextAlign::Center;
+    const Rect labelRect{labelX, band.y, availW, band.height};
+    if (props.drawLabel) props.drawLabel(props.drawLabelCtx, frame.target(), labelRect, labelStyle, item);
+    else frame.target().text(labelRect, item.label, labelStyle);
     if (item.subtitle) {
-      frame.target().text(Rect{labelX, band.y, availW, band.height}, item.label, labelStyle);
       TextStyle subtitleStyle = textStyleWithForeground(props.subtitleText, style.foreground);
       if (props.rtl) subtitleStyle.align = TextAlign::Right;
       frame.target().text(Rect{content.x, static_cast<int16_t>(band.y + band.height), content.width, subH},
                           item.subtitle, subtitleStyle);
-    } else {
-      if (props.centerSingleLine) labelStyle.align = TextAlign::Center;
-      frame.target().text(Rect{labelX, band.y, availW, band.height}, item.label, labelStyle);
     }
 
     if (!partial && props.selectedIndex == static_cast<int16_t>(i) && props.selectionMarker != SelectionMarker::None) {

@@ -57,7 +57,9 @@ void setup(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
     for (int n = 0; n < perPage; ++n) {
       const int i = page * perPage + n;
       const auto box = rect(r.x, top + n * (height + GAP), r.width, height);
-      ruleCard(s, box, I18N.get(rules ? rulesTitles[i] : titles[i]), I18N.get(rules ? rulesText[i] : info[i]),
+      auto body = rules ? rulesText[i] : info[i];
+      if (m.relaxedOnly && body == StrId::STR_PET_GUIDE_DIFFICULTY) body = StrId::STR_PET_LIFE_RELAXED_HELP;
+      ruleCard(s, box, I18N.get(rules ? rulesTitles[i] : titles[i]), I18N.get(body),
                *(rules ? ruleMarks[i] : infoMarks[i]), inlineCopy);
     }
     pageui::build(s, rect(r.x, r.bottom() - footer + 6, r.width, inlineCopy ? 36 : 42), page + 1, w.pages, Page, -1,
@@ -125,6 +127,12 @@ void setup(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
 }
 void settings(toybox::Screen& s, const Model& m, Work& w, fui::Rect r) {
   const bool wide = r.width > r.height;
+  if (m.relaxedOnly) {
+    const auto card = rect(r.x, r.y, r.width, 166);
+    ruleCard(s, card, tr(STR_PET_RELAXED), tr(STR_PET_LIFE_RELAXED_HELP), extra_moon_64);
+    button(s, w, rect(r.x, r.bottom() - 52, r.width, 52), tr(STR_PET_CONTINUE), Back, 0, true);
+    return;
+  }
   if (m.view == pet::View::SettingsConfirm) {
     const int width = std::min(int(r.width), wide ? 680 : 440);
     const int height = std::min(int(r.height), wide ? 320 : 490);

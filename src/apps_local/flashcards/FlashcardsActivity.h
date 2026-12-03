@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "hellosticky/learning_subjects.h"
 #include "hellosticky/sd_paths.h"
 #include "../../activities/Activity.h"
 #include "../ui/PixelMenu.h"
@@ -27,6 +28,11 @@ class FlashcardsActivity final : public Activity {
   bool interactionsReady = false;
   int page = 0, helpPage = 0;
   bool today = true;
+  int subject = -1;
+  std::array<bool, hellosticky::learning::subjectLabels.size()> availableSubjects{};
+  bool choosingSubject() const;
+  int subjectAt(int row) const;
+  void openVisibleRow(int row);
   int visibleCount() const;
   int visibleIndex(int row) const;
   bool visible(const flashcards::DeckInfo& deck) const;

@@ -4,12 +4,12 @@ This guide targets the Seeed Studio reTerminal Sticky and the PlatformIO `sticky
 
 ## Build on macOS or Linux
 
-Clone this repository and initialize its submodules. The FreeInk SDK may already be vendored in the checkout. Use an existing virtual environment if you already build the firmware in one.
+Clone this repository and initialize its submodules. The FreeInk SDK may already be vendored in the checkout. If you already build HelloStickyOS in a Python 3.14 environment, activate that environment and run the build command from your checkout.
 
 ```sh
 git clone --recurse-submodules https://github.com/aimindseye/hellostickyos.git
 cd hellostickyos
-python3 -m venv .venv
+python3.14 -m venv .venv
 . .venv/bin/activate
 python -m pip install platformio esptool -r requirements.txt
 python -m platformio run -e sticky
@@ -26,19 +26,19 @@ esptool --chip esp32s3 --port /dev/cu.usbmodemYOURDEVICE --baud 460800 \
   write-flash 0x10000 .pio/build/sticky/firmware.bin
 ```
 
-A factory image contains a bootloader and a partition table as well as the application. Keep it separate from the application-only procedure above. First-install steps and downloadable release binaries will be documented with the first alpha.
+A factory image contains a bootloader and a partition table as well as the application. The application-only update preserves saved state. To clear saved state, follow [Reset the device](parent-guide.md#reset-the-device).
 
 ## Device checklist
 
 | Area | Check |
 | --- | --- |
 | Home and power | Check the local time, Wi-Fi indicator, and battery display. Sleep and wake using Power. |
-| Reader | Open a book from the Library, check its title and progress, and resume the saved page. Add a bookmark. Check Define with the selected dictionary and Back from an EPUB footnote. |
-| Study | Import a test deck, review cards, and undo one review. Check the daily goal count. |
-| Tutor | Start a lesson, confirm an answer, return Home, and resume it. Try a three-question Spiral Review. |
+| Reader | Add a bookmark and resume an EPUB. In Define, verify the looked-up text stays highlighted and page controls appear only when needed. Check bold matches in book search and Back from a footnote. |
+| Study | Browse by subject and check the deck title in the list, deck detail, and review. Review cards, undo a review, and check the goal count. |
+| Tutor | Pick a subject, start a lesson, check an answer, return Home, and resume it. Try a three-question Spiral Review. |
 | Voice Studio | Record a short clip, tap Home, and play the saved WAV from the SD card on a computer. |
-| PET Room | Check PET setup or reopen the existing PET. Check Care, the Shop, and Back from PET Games. |
-| Games Shelf | Open How to play and a game. Verify Back returns to that game's Play screen. Try the shelf before a goal, after a goal, and during quiet hours. |
-| Parent Setup | Confirm the PIN prompt, clock settings, and Maintenance → File transfer → Back. |
+| PET Room | Check that new and existing pets show Relaxed. On a test card with a stricter-mode pet, verify it stays active when you open it after a long reading gap. Check Care, the Shop, and PET Games. |
+| Games Shelf | Verify the default unlock after any one goal, a selected goal combination, and the quiet-hours lock. |
+| Parent Setup | Verify Wi-Fi starts off and the clock can be set offline. Check the PIN prompt and Maintenance → Device information → Back. |
 
 For a bug report, record the commit, build environment, reproduction steps, and whether it happened on the physical device. Remove personal details from logs and screenshots.

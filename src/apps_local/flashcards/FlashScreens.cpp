@@ -18,6 +18,8 @@
 namespace flashui {
 namespace {
 using fui::makeRect;
+constexpr int kStickyDeckRowHeight = 76;
+constexpr int kStickyDeckRowPitch = kStickyDeckRowHeight + 6;
 fui::Rect begin(toybox::Screen& s, const char* title) {
   pixelui::begin(s);
   flashui::header(s, title);
@@ -30,14 +32,18 @@ void caps(toybox::Screen& s, fui::Rect r, const char* t, int font = 0, int lines
   fittext::draw(s.target(), r, text, font, lines, align);
 }
 void prose(toybox::Screen& s, fui::Rect r, const char* t, int lines = 1) { fittext::draw(s.target(), r, t, 4, lines); }
-void section(toybox::Screen& s, fui::Rect r, const char* t, const char* count = nullptr) {
+void section(toybox::Screen& s, fui::Rect r, const char* t, const char* count = nullptr, bool exactTitle = false) {
   const int font = r.height <= 28 ? 0 : 1;
   fui::TextStyle style;
   style.font = 0;
   const int countWidth = count ? s.target().measureText(0, count, style).width + 12 : 0;
   const int titleWidth = std::max(0, int(r.width) - countWidth);
-  char title[128];
-  pixelui::copyNatural(title, sizeof(title), t);
+  char natural[128];
+  const char* title = t;
+  if (!exactTitle) {
+    pixelui::copyNatural(natural, sizeof(natural), t);
+    title = natural;
+  }
   style.font = font;
   style.bold = true;
   const auto titleBox = makeRect(r.x, r.y, titleWidth, r.height);
@@ -205,7 +211,8 @@ void stickyHeader(toybox::Screen& s, bool hasBack) {
 }
 
 int libraryCapacity(const fui::DeviceContext& device, bool stationery) {
-  if (stationery) return std::clamp((stickyBody(device).height - 159) / 66, 1, kMaxLibraryRows);
+  if (stationery)
+    return std::clamp((stickyBody(device).height - 150) / kStickyDeckRowPitch, 1, kMaxLibraryRows);
   const auto b = pixelui::geometry(device).body;
   const bool wide = b.width > b.height;
   const int available = b.height - (wide ? 60 + 32 + 10 : 90 + 52 + 160);
@@ -224,9 +231,10 @@ void stickyLibrary(toybox::Screen& s, const LibraryModel& m, bool today, bool in
   if (today) {
     std::snprintf(line, sizeof(line), "%d cards ready to review", m.today);
   } else {
-    std::snprintf(line, sizeof(line), "%s", "Choose a deck");
+    std::snprintf(line, sizeof(line), "%s",
+                  m.subjectPicker ? "Choose a subject" : m.subjectName ? m.subjectName : "Choose a deck");
   }
-  section(s, makeRect(b.x, b.y + 64, b.width, 28), line);
+  section(s, makeRect(b.x, b.y + 64, b.width, 28), line, nullptr, m.subjectName != nullptr);
   if (m.error || !m.count) {
     if (m.error) std::snprintf(line, sizeof(line), "%s", tr(STR_READING_STORAGE_ERROR));
     else if (today) std::snprintf(line, sizeof(line), "%s",
@@ -236,7 +244,7 @@ void stickyLibrary(toybox::Screen& s, const LibraryModel& m, bool today, bool in
   }
   for (int n = 0; n < std::min(m.count, libraryCapacity(s.device(), true)); ++n) {
     const auto& d = m.rows[n];
-    const auto r = makeRect(b.x, b.y + 100 + n * 66, b.width, 60);
+    const auto r = makeRect(b.x, b.y + 100 + n * kStickyDeckRowPitch, b.width, kStickyDeckRowHeight);
     const bool selected = s.frame().buttonSelected(OpenDeck, n);
     if (selected) lightui::surface(s.target(), r, dashboard::ink);
     dashboard::frame(s, r, 1);
@@ -245,13 +253,17 @@ void stickyLibrary(toybox::Screen& s, const LibraryModel& m, bool today, bool in
     else
       std::snprintf(line, sizeof(line), "%s", d.folder ? "Folder" : "Open deck");
     fui::TextStyle title;
-    title.font = pixelui::kBody;
+    title.font = 4;
     title.bold = true;
     title.color = selected ? fui::Color::White : fui::Color::Black;
-    title.maxLines = 1;
-    fittext::draw(s.target(), makeRect(r.x + 12, r.y + 1, r.width - 47, 31), d.name, title, 1);
-    fittext::draw(s.target(), makeRect(r.x + 12, r.y + 30, r.width - 47, 27), line, 4, 1,
-                  fui::TextAlign::Left, title.color);
+    title.maxLines = 2;
+    if (m.subjectPicker) {
+      fittext::draw(s.target(), makeRect(r.x + 12, r.y, r.width - 47, r.height), d.name, title, 1);
+    } else {
+      fittext::draw(s.target(), makeRect(r.x + 12, r.y + 3, r.width - 47, 48), d.name, title, 2);
+      fittext::draw(s.target(), makeRect(r.x + 12, r.bottom() - 30, r.width - 47, 24), line, pixelui::kSmall, 1,
+                    fui::TextAlign::Left, title.color);
+    }
     dashboard::chevron(s.target(), makeRect(r.right() - 34, r.y, 26, r.height), selected);
     s.frame().hit(r, OpenDeck, n, fui::InputTouch);
   }
@@ -261,12 +273,15 @@ void stickyLibrary(toybox::Screen& s, const LibraryModel& m, bool today, bool in
 void stickyDeck(toybox::Screen& s, const studyui::DeckModel& m) {
   stickyHeader(s, true);
   const auto b = s.body();
-  fittext::draw(s.target(), makeRect(b.x, b.y, b.width, 78), m.name, 1, 2, fui::TextAlign::Left);
+  fui::TextStyle title;
+  title.font = 4;
+  title.bold = true;
+  fittext::draw(s.target(), makeRect(b.x, b.y, b.width, 52), m.name, title, 2);
   char info[80];
   std::snprintf(info, sizeof(info), "%d to review  ·  %d new", m.due, m.fresh);
-  prose(s, makeRect(b.x, b.y + 83, b.width, 34), info);
+  prose(s, makeRect(b.x, b.y + 58, b.width, 32), info);
   if (m.writeFailed || m.clockUnset)
-    prose(s, makeRect(b.x, b.y + 130, b.width, 82),
+    prose(s, makeRect(b.x, b.y + 102, b.width, 80),
           m.writeFailed ? tr(STR_UI_SOME_REVIEWS_DID_NOT_SAVE_BB1305) : tr(STR_FLASH_NO_CLOCK), 3);
   if (m.due + m.fresh > 0 || !m.sessionOver) {
     const auto action = makeRect(b.x, b.bottom() - 68, b.width, 62);
@@ -279,12 +294,12 @@ void stickyDeck(toybox::Screen& s, const studyui::DeckModel& m) {
 void stickyComplete(toybox::Screen& s, const SessionModel& m, bool canUndo) {
   stickyHeader(s, true);
   const auto b = s.body();
-  fittext::draw(s.target(), makeRect(b.x, b.y + 12, b.width, 96), m.error ? "Check your SD card" : "Nice work!",
-                2, 2, fui::TextAlign::Center);
+  fittext::draw(s.target(), makeRect(b.x, b.y + 8, b.width, 52), m.error ? "Check your SD card" : "Nice work!",
+                pixelui::kBody, 2, fui::TextAlign::Center);
   char info[60];
   std::snprintf(info, sizeof(info), "%u cards reviewed", unsigned(m.session.cards));
-  fittext::draw(s.target(), makeRect(b.x, b.y + 116, b.width, 54), info, 1, 2, fui::TextAlign::Center);
-  if (m.error) prose(s, makeRect(b.x, b.y + 186, b.width, 84), tr(STR_UI_SOME_REVIEWS_DID_NOT_SAVE_BB1305), 3);
+  fittext::draw(s.target(), makeRect(b.x, b.y + 68, b.width, 32), info, 4, 1, fui::TextAlign::Center);
+  if (m.error) prose(s, makeRect(b.x, b.y + 108, b.width, 76), tr(STR_UI_SOME_REVIEWS_DID_NOT_SAVE_BB1305), 3);
   if (canUndo)
     dashboard::button(s, makeRect(b.x, b.bottom() - 130, b.width, 54), "Undo last rating", Undo);
   dashboard::button(s, makeRect(b.x, b.bottom() - 64, b.width, 58), "Done", Done);

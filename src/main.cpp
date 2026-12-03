@@ -26,6 +26,10 @@
 #include <builtinFonts/ubuntu_10_regular.h>
 #include <builtinFonts/ubuntu_12_bold.h>
 #include <builtinFonts/ubuntu_12_regular.h>
+#if defined(FREEINK_DEVICE_STICKY) && FREEINK_DEVICE_STICKY
+#include <builtinFonts/ubuntu_16_bold.h>
+#include <builtinFonts/ubuntu_16_regular.h>
+#endif
 #include <driver/gpio.h>
 #include <esp_sntp.h>
 #include <soc/soc_caps.h>
@@ -46,7 +50,6 @@
 #include "DevMode.h"
 #include "DevSerialBridge.h"
 #include "HomeButtonSettings.h"
-#include "KOReaderCredentialStore.h"
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "RecentBooksStore.h"
@@ -157,10 +160,14 @@ void initHelloStickyConfigFromSd() {
 bool parentWifiJoining = false;
 uint32_t parentWifiStarted = 0;
 
+bool automaticWifiAllowed() {
+  return !BoardConfig::isSticky() || hellosticky::StudyGate::instance().config().wifiAutoConnect;
+}
+
 void startParentWifi() {
   const auto& cfg = hellosticky::StudyGate::instance().config();
-  if (cfg.wifiSsid.empty() || SETTINGS.ble.enabled || WiFi.getMode() != WIFI_MODE_NULL ||
-      devmode::holdsRadio() || devmode::inhibitsSleep()) return;
+  if (!automaticWifiAllowed() || cfg.wifiSsid.empty() || SETTINGS.ble.enabled ||
+      WiFi.getMode() != WIFI_MODE_NULL || devmode::holdsRadio() || devmode::inhibitsSleep()) return;
   if (cfg.wifiSsid.size() > 32 || cfg.wifiPassword.size() > 64) {
     LOG_ERR("HK", "Invalid Wi-Fi credentials in parent.json");
     return;
@@ -218,6 +225,12 @@ EpdFontFamily ui10FontFamily(&ui10RegularFont, &ui10BoldFont);
 EpdFont ui12RegularFont(&ubuntu_12_regular);
 EpdFont ui12BoldFont(&ubuntu_12_bold);
 EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont);
+
+#if FREEINK_DEVICE_STICKY
+EpdFont ui16RegularFont(&ubuntu_16_regular);
+EpdFont ui16BoldFont(&ubuntu_16_bold);
+EpdFontFamily ui16FontFamily(&ui16RegularFont, &ui16BoldFont);
+#endif
 
 // Preserve an unattended timer wake across an aborted sleep entry.
 RTC_NOINIT_ATTR uint32_t unattendedWakeMagic;
@@ -680,7 +693,7 @@ static void deliverSleepPluginEvents() {
   // Any connect-flagged queued event justifies the join, not only
   // sleep.enter: reader.session is queued while reading and delivered on this
   // same sleep, and a progress-sync plugin usually subscribes to it alone.
-  if (!pluginevents::wantsConnectAny()) return;
+  if (!automaticWifiAllowed() || !pluginevents::wantsConnectAny()) return;
   if (powerManager.getBatteryPercentage() < 20) return;
   const auto cred = WIFI_STORE.findCredential(WIFI_STORE.getLastConnectedSsid());
   if (!cred) return;
@@ -808,6 +821,9 @@ void setupDisplayAndFonts(bool seamless = false) {
   renderer.setFontCacheManager(&fontCacheManager);
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
+#if FREEINK_DEVICE_STICKY
+  renderer.insertFont(UI_16_FONT_ID, ui16FontFamily);
+#endif
   renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
   toybox::ensureFonts(renderer);
 
@@ -972,7 +988,7 @@ void setup() {
   // FORK CHANGE: English is the only built-in language; Vietnamese and the
   // others load from /languages/*.cplang (upstream 2.0 language packs).
   const bool languageAdopted = uilanguage::applyAtBoot();
-  if (dictionarydefaults::apply(SETTINGS) || languageAdopted) SETTINGS.saveToFile();
+  if (dictionarydefaults::apply(SETTINGS, BoardConfig::isSticky()) || languageAdopted) SETTINGS.saveToFile();
   UITheme::getInstance().reload();
   ButtonNavigator::setMappedInputManager(mappedInputManager);
   SETTINGS.pluginsEnabled = 0;
@@ -1228,6 +1244,10 @@ void setup() {
 
   // Last, and non-blocking: storage is mounted by now (the setting and the
   // credentials are both files on the card) and boot must not wait on an AP.
+  if (!automaticWifiAllowed()) {
+    devmode::setRadioAllowed(false);
+    if (WiFi.getMode() != WIFI_MODE_NULL) WiFi.mode(WIFI_OFF);
+  }
   devmode::begin();
   startParentWifi();
 

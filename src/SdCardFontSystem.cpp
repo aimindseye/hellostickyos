@@ -229,8 +229,9 @@ int SdCardFontSystem::loadForPreparation(GfxRenderer& renderer, const char* fami
     if (!ttfFamily_.empty()) unloadTtf(renderer);
 #endif
     if (!manager_.currentFamilyName().empty()) unloadCpfonts(renderer);
-    pointSize = BUILTIN_READER_POINT_SIZES[0];
-    return renderer.getFontMap().count(UI_12_FONT_ID) ? UI_12_FONT_ID : 0;
+    pointSize = snapToNearestPointSize(BUILTIN_READER_POINT_SIZES, std::size(BUILTIN_READER_POINT_SIZES), pointSize);
+    const int fontId = builtinReaderFontId(pointSize);
+    return renderer.getFontMap().count(fontId) ? fontId : 0;
   }
   if (!family) return 0;
   if (family->vector) {

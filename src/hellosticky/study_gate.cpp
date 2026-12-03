@@ -1,8 +1,10 @@
 #include "study_gate.h"
+#include <bit>
 #include <cstdio>
 #include <ctime>
 #include <algorithm>
 #include <limits>
+#include <string_view>
 #include <ArduinoJson.h>
 
 #ifdef ARDUINO
@@ -35,6 +37,7 @@ bool StudyGate::loadParentConfig(const char* jsonText) {
   if (deserializeJson(doc, jsonText) || !doc.is<JsonObject>()) return false;
   cfg_ = ParentConfig{};
   cfg_.timezone = doc["network"]["timezone"] | "";
+  cfg_.wifiAutoConnect = doc["network"]["wifi_auto_connect"] | false;
   cfg_.wifiSsid = doc["network"]["wifi_ssid"] | "";
   cfg_.wifiPassword = doc["network"]["wifi_password"] | "";
   cfg_.idleStandbyMinutes = std::clamp(doc["theme"]["idle_standby_minutes"] | 5, 1, 120);
@@ -45,7 +48,13 @@ bool StudyGate::loadParentConfig(const char* jsonText) {
   if (!stp.isNull()) {
     cfg_.gateEnabled = stp["enabled"] | cfg_.gateEnabled;
     cfg_.resetHourLocal = std::clamp(stp["reset_hour_local"] | cfg_.resetHourLocal, 0, 23);
-    cfg_.questsRequired = std::clamp(stp["quests_required_to_unlock_games"] | cfg_.questsRequired, 1, 3);
+    // The first three rules preserve the saved "any N goals" setting.
+    cfg_.goalRuleIndex = std::clamp(stp["quests_required_to_unlock_games"] | 1, 1, 3) - 1;
+    const std::string_view key = stp["goal_rule"] | "";
+    const auto rule = std::find_if(goalRules.begin(), goalRules.end(), [key](const GoalRule& choice) {
+      return key == choice.key;
+    });
+    if (rule != goalRules.end()) cfg_.goalRuleIndex = rule - goalRules.begin();
 
     JsonObject q = stp["quest_options"];
     if (!q.isNull()) {
@@ -110,7 +119,7 @@ GameAccess StudyGate::gameAccess() const {
     if (now <= 1700000000 || !localtime_r(&now, &local)) return GameAccess::ClockNeeded;
     if (isQuietHours(local.tm_hour, local.tm_min)) return GameAccess::QuietHours;
   }
-  if (cfg_.gateEnabled && completedQuestCount() < cfg_.questsRequired) return GameAccess::StudyGoal;
+  if (cfg_.gateEnabled && !studyGoalsMet()) return GameAccess::StudyGoal;
   return GameAccess::Open;
 }
 
@@ -154,8 +163,9 @@ void StudyGate::undoFlashcardReviewed(uint32_t dayKey) {
   const auto previous = prog_;
   const auto previousCoins = starCoins_;
   const auto previousBonus = dailyBonusCoins_;
+  const bool goalsWereMet = studyGoalsMet();
   --prog_.flashcardsReviewed;
-  if (prog_.dailyBonusAwarded && completedQuestCount() < cfg_.questsRequired) {
+  if (prog_.dailyBonusAwarded && goalsWereMet && !studyGoalsMet()) {
     starCoins_ -= std::min(starCoins_, dailyBonusCoins_);
     dailyBonusCoins_ = 0;
     prog_.dailyBonusAwarded = false;
@@ -202,11 +212,11 @@ void StudyGate::awardGameWinCoins() {
 }
 
 int StudyGate::completedQuestCount() const {
-  int count = 0;
-  if (prog_.readingMinutes >= cfg_.reqReadingMinutes) count++;
-  if (prog_.flashcardsReviewed >= cfg_.reqFlashcards) count++;
-  if (prog_.tutorLessonsPassed >= 1 || prog_.spiralReviewsPassed >= 1) count++;
-  return count;
+  unsigned completed = 0;
+  if (prog_.readingMinutes >= cfg_.reqReadingMinutes) completed |= GoalReading;
+  if (prog_.flashcardsReviewed >= cfg_.reqFlashcards) completed |= GoalFlashcards;
+  if (prog_.tutorLessonsPassed >= 1 || prog_.spiralReviewsPassed >= 1) completed |= GoalTutor;
+  return std::popcount(completed & cfg_.goalRule().categories);
 }
 
 bool StudyGate::isQuietHours(int currentHour24, int currentMinute) const {
@@ -221,7 +231,7 @@ bool StudyGate::isQuietHours(int currentHour24, int currentMinute) const {
 
 bool StudyGate::isGamesShelfUnlocked(int currentHour24, int currentMinute) const {
   return !(cfg_.quietLockGames && isQuietHours(currentHour24, currentMinute)) &&
-         (!cfg_.gateEnabled || completedQuestCount() >= cfg_.questsRequired);
+         (!cfg_.gateEnabled || studyGoalsMet());
 }
 
 bool StudyGate::purchasedPetItem(unsigned item) const {
@@ -254,7 +264,7 @@ PetPurchase StudyGate::buyPetItem(unsigned item, uint32_t price) {
 }
 
 void StudyGate::checkAndAwardDailyBonus() {
-  if (!prog_.dailyBonusAwarded && completedQuestCount() >= cfg_.questsRequired) {
+  if (!prog_.dailyBonusAwarded && studyGoalsMet()) {
     prog_.dailyBonusAwarded = true;
     dailyBonusCoins_ = std::min<uint32_t>(cfg_.coinsDailyQuest, std::numeric_limits<uint32_t>::max() - starCoins_);
     starCoins_ += dailyBonusCoins_;

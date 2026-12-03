@@ -1,8 +1,11 @@
 #include "ReadingStatsCloudClient.h"
 
+#include <BoardConfig.h>
 #include <DeviceSecret.h>
 #include <HalMemory.h>
+#if !FREEINK_DEVICE_STICKY
 #include <KOReaderCredentialStore.h>
+#endif
 #include <Logging.h>
 #include <Memory.h>
 #include <SecureHttpClient.h>
@@ -15,9 +18,17 @@ Client::Client(Cancel cancelled, void* user) : cancel(cancelled), context(user) 
 Client::~Client() = default;
 void Client::close() { http.reset(); }
 bool Client::configured() {
-  return KOREADER_STORE.hasCredentials() && KOREADER_STORE.getServerType() != KOReaderServerType::KOSYNC;
+#if FREEINK_DEVICE_STICKY
+  return false;
+#else
+  return !BoardConfig::isSticky() && KOREADER_STORE.hasCredentials() &&
+         KOREADER_STORE.getServerType() != KOReaderServerType::KOSYNC;
+#endif
 }
 uint64_t Client::accountId() {
+#if FREEINK_DEVICE_STICKY
+  return 0;
+#else
   uint64_t hash = 14695981039346656037ULL;
   const auto mix = [&](const char* text) {
     for (const unsigned char* p = reinterpret_cast<const unsigned char*>(text); *p; ++p)
@@ -27,6 +38,7 @@ uint64_t Client::accountId() {
   mix(KOREADER_STORE.getBaseUrl().c_str());
   mix(KOREADER_STORE.getUsername().c_str());
   return hash;
+#endif
 }
 Result Client::fetch(void* client, const char* path, const char* destination) {
   return static_cast<Client*>(client)->send("GET", path, nullptr, destination);
@@ -44,8 +56,11 @@ uint64_t Client::deviceTag() {
 Result Client::exchange(void* client, const char* method, const char* path, const char* body, const char* destination) {
   return static_cast<Client*>(client)->send(method, path, body, destination);
 }
+#if FREEINK_DEVICE_STICKY
+Result Client::send(const char*, const char*, const char*, const char*) { return Result::NoCredentials; }
+#else
 Result Client::send(const char* method, const char* path, const char* body, const char* destination) {
-  if (!KOREADER_STORE.hasCredentials()) return Result::NoCredentials;
+  if (BoardConfig::isSticky() || !KOREADER_STORE.hasCredentials()) return Result::NoCredentials;
   if (KOREADER_STORE.getServerType() == KOReaderServerType::KOSYNC) return Result::Unsupported;
   if (cancelled()) return Result::Cancelled;
   const auto heap = HalMemory::getDefaultHeap();
@@ -110,4 +125,5 @@ Result Client::send(const char* method, const char* path, const char* body, cons
   if (!(progressPut ? status >= 200 && status < 300 : status == 200) || !complete) return Result::NetworkError;
   return Result::Success;
 }
+#endif
 }  // namespace readingstats::cloud

@@ -46,7 +46,9 @@
 #include "ProtectedPaths.h"
 #include "SdCardFontSystem.h"
 #include "SettingsList.h"
+#if !FREEINK_DEVICE_STICKY
 #include "WebDAVHandler.h"
+#endif
 #include "WifiCredentialStore.h"
 #include "WifiPowerSaveGuard.h"
 #include "apps_local/network/RadioFailureReport.h"
@@ -110,6 +112,7 @@ void releaseRequestArguments(WebServer* server) {
   static_cast<CrossPointHttpServer*>(server)->releaseRequestArguments();
 }
 
+#if !FREEINK_DEVICE_STICKY
 // Folders/files to hide from the web interface file browser
 // Note: Items starting with "." are automatically hidden
 constexpr const char* HIDDEN_ITEMS[] = {"System Volume Information", "XTCache"};
@@ -120,12 +123,14 @@ bool isLibraryBookFile(const String& filename) {
   return FsHelpers::checkFileExtension(filename, ".epub") || FsHelpers::checkFileExtension(filename, ".txt") ||
          FsHelpers::checkFileExtension(filename, ".md") || FsHelpers::checkFileExtension(filename, ".xtc");
 }
+#endif
 constexpr uint16_t UDP_PORTS[] = {54982, 48123, 39001, 44044, 59678};
 constexpr uint16_t LOCAL_UDP_PORT = 8134;
 
 // Where Developer Mode uploads land. Fixed on purpose; see handleDevUploadData.
 constexpr const char* kDevUploadPath = "/.crosspoint/devmode-firmware.bin";
 
+#if !FREEINK_DEVICE_STICKY
 // Static pointer for WebSocket callback (WebSocketsServer requires C-style callback)
 CrossPointWebServer* wsInstance = nullptr;
 
@@ -172,6 +177,7 @@ bool isProtectedItemName(const String& name) {
   }
   return false;
 }
+#endif
 
 }  // namespace
 
@@ -262,6 +268,7 @@ void CrossPointWebServer::begin() {
   }
   LOG_DBG("WEB", "Setting up routes (%s)...",
           isFull() ? "full" : (isDev() ? "developer mode only" : "wallpapers only"));
+#if !FREEINK_DEVICE_STICKY
   if (isFull()) {
     server->on("/", HTTP_GET, [this] { handleRoot(); });
     server->on("/files", HTTP_GET, [this] { handleFileList(); });
@@ -324,6 +331,7 @@ void CrossPointWebServer::begin() {
     server->on("/api/wifi", HTTP_POST, [this] { handlePostWifiNetwork(); });
     server->on("/api/wifi/delete", HTTP_POST, [this] { handleDeleteWifiNetwork(); });
   }  // isFull()
+#endif
 
   if (isWallpapers()) {
     server->on("/w", HTTP_GET, [this] { handleWallpaperPage(); });
@@ -382,6 +390,10 @@ void CrossPointWebServer::begin() {
   server->onNotFound([this] { handleNotFound(); });
   LOG_DBG("WEB", "[MEM] Free heap after route setup: %d bytes", ESP.getFreeHeap());
 
+#if FREEINK_DEVICE_STICKY
+  const char* collectedHeaders[] = {"If-None-Match", "X-Dev-Token"};
+  server->collectHeaders(collectedHeaders, 2);
+#else
   // Collect WebDAV headers and register handler
   // X-Dev-Token rides along here: Arduino's WebServer only retains headers it
   // was told to collect, so without this hasHeader() is always false and every
@@ -394,6 +406,7 @@ void CrossPointWebServer::begin() {
     server->addHandler(new WebDAVHandler());  // deleted by WebServer when the server is stopped
     LOG_DBG("WEB", "WebDAV handler initialized");
   }
+#endif
 
   server->begin();
   if (!static_cast<CrossPointHttpServer*>(server.get())->listening()) {
@@ -407,6 +420,7 @@ void CrossPointWebServer::begin() {
     return;
   }
 
+#if !FREEINK_DEVICE_STICKY
   if (isFull()) {
     // Fast binary uploads for the file manager. Dev mode uploads over plain
     // HTTP instead, which is one fewer listening port for the surface that
@@ -425,6 +439,7 @@ void CrossPointWebServer::begin() {
     wsServer->onEvent(wsEventCallback);
     LOG_DBG("WEB", "WebSocket server started");
   }
+#endif
 
   udpActive = udp.begin(LOCAL_UDP_PORT);
   LOG_DBG("WEB", "Discovery UDP %s on port %d", udpActive ? "enabled" : "failed", LOCAL_UDP_PORT);
@@ -440,10 +455,13 @@ void CrossPointWebServer::begin() {
   // Show the correct IP based on network mode
   const String ipAddr = apMode ? WiFi.softAPIP().toString() : WiFi.localIP().toString();
   LOG_DBG("WEB", "Access at http://%s/", ipAddr.c_str());
-  LOG_DBG("WEB", "WebSocket at ws://%s:%d/", ipAddr.c_str(), wsPort);
+#if !FREEINK_DEVICE_STICKY
+  if (isFull()) LOG_DBG("WEB", "WebSocket at ws://%s:%d/", ipAddr.c_str(), wsPort);
+#endif
   LOG_DBG("WEB", "[MEM] Free heap after server.begin(): %d bytes", ESP.getFreeHeap());
 }
 
+#if !FREEINK_DEVICE_STICKY
 void CrossPointWebServer::suspendTransferServices() {
   // Leave the WebSocket server alone mid-upload; killing it would abort the
   // transfer. The fetch just stalls that upload until it completes.
@@ -472,6 +490,7 @@ void CrossPointWebServer::resumeTransferServices() {
   LOG_DBG("WEB", "Transfer services resumed, heap %u, max block %u", (unsigned)ESP.getFreeHeap(),
           (unsigned)ESP.getMaxAllocHeap());
 }
+#endif
 
 bool CrossPointWebServer::dropUploadIfCancelled() const {
   if (!uploadCancelCheck || !uploadCancelCheck()) return false;
@@ -480,6 +499,7 @@ bool CrossPointWebServer::dropUploadIfCancelled() const {
   return true;
 }
 
+#if !FREEINK_DEVICE_STICKY
 void CrossPointWebServer::abortWsUpload(const char* tag) {
   // Explicit close() required: file-scope global persists beyond function scope
   wsUploadFile.close();
@@ -495,6 +515,7 @@ void CrossPointWebServer::abortWsUpload(const char* tag) {
   wsUploadClientNum = 255;
   wsLastProgressSent = 0;
 }
+#endif
 
 void CrossPointWebServer::stop() {
   if (!running || !server) {
@@ -507,6 +528,7 @@ void CrossPointWebServer::stop() {
 
   LOG_DBG("WEB", "[MEM] Free heap before stop: %d bytes", ESP.getFreeHeap());
 
+#if !FREEINK_DEVICE_STICKY
   // Close any in-progress WebSocket upload and remove partial file
   if (wsUploadInProgress && wsUploadFile) {
     abortWsUpload("WEB");
@@ -520,6 +542,7 @@ void CrossPointWebServer::stop() {
     wsInstance = nullptr;
     LOG_DBG("WEB", "WebSocket server stopped");
   }
+#endif
 
   if (udpActive) {
     udp.stop();
@@ -570,10 +593,12 @@ void CrossPointWebServer::handleClient() {
   // handler returns, so release them now instead of retaining a JSON body.
   releaseRequestArguments(server.get());
 
+#if !FREEINK_DEVICE_STICKY
   // Handle WebSocket events
   if (wsServer) {
     wsServer->loop();
   }
+#endif
 
   // Respond to discovery broadcasts
   if (udpActive) {
@@ -602,6 +627,7 @@ void CrossPointWebServer::handleClient() {
   }
 }
 
+#if !FREEINK_DEVICE_STICKY
 CrossPointWebServer::WsUploadStatus CrossPointWebServer::getWsUploadStatus() const {
   WsUploadStatus status;
   status.inProgress = wsUploadInProgress;
@@ -613,6 +639,7 @@ CrossPointWebServer::WsUploadStatus CrossPointWebServer::getWsUploadStatus() con
   status.lastCompleteAt = wsLastCompleteAt;
   return status;
 }
+#endif
 
 static void sendStaticContent(WebServer* server, const char* data, size_t len, const char* etag,
                               const char* contentType) {
@@ -633,6 +660,7 @@ static void sendStaticContent(WebServer* server, const char* data, size_t len, c
   server->send_P(200, contentType, data, len);
 }
 
+#if !FREEINK_DEVICE_STICKY
 void CrossPointWebServer::handleRoot() const {
   sendStaticContent(server.get(), HomePageHtml, sizeof(HomePageHtml), HomePageHtmlETag, "text/html");
   LOG_DBG("WEB", "Served root page");
@@ -642,6 +670,7 @@ void CrossPointWebServer::handleJszip() const {
   sendStaticContent(server.get(), jszip_minJs, jszip_minJsCompressedSize, jszip_minJsETag, "application/javascript");
   LOG_DBG("WEB", "Served jszip.min.js");
 }
+#endif
 
 void CrossPointWebServer::handleNotFound() const {
   // CORS preflight: routes are registered per-method, so OPTIONS requests land
@@ -739,6 +768,7 @@ void CrossPointWebServer::handleStatus() const {
   server->send(200, "application/json", response);
 }
 
+#if !FREEINK_DEVICE_STICKY
 void CrossPointWebServer::scanFiles(const char* path, const std::function<void(FileInfo)>& callback) const {
   HalFile root = Storage.open(path);
   if (!root) {
@@ -844,6 +874,7 @@ void CrossPointWebServer::handleFileListData() const {
   server->sendContent("");
   LOG_DBG("WEB", "Served file listing page for path: %s", currentPath.c_str());
 }
+#endif
 
 void CrossPointWebServer::streamFileToClient(HalFile& file) const {
   NetworkClient client = server->client();
@@ -874,6 +905,7 @@ void CrossPointWebServer::streamFileToClient(HalFile& file) const {
   client.clear();
 }
 
+#if !FREEINK_DEVICE_STICKY
 void CrossPointWebServer::handleDownload() const {
   if (!server->hasArg("path")) {
     server->send(400, "text/plain", "Missing path");
@@ -1511,6 +1543,7 @@ void CrossPointWebServer::handleDelete() const {
     server->send(500, "text/plain", "Failed to delete some items: " + failedItems);
   }
 }
+#endif
 
 void CrossPointWebServer::handleSettingsPage() const {
   sendStaticContent(server.get(), SettingsPageHtml, sizeof(SettingsPageHtml), SettingsPageHtmlETag, "text/html");
@@ -2077,6 +2110,7 @@ void CrossPointWebServer::handlePluginFile() const {
 // Lets a plugin make an outbound HTTP(S) call the browser can't (CORS): the
 // device makes it via SecureNet. Sending the body raw avoids escaping it into
 // JSON on the device; PluginHost.relay() rebuilds {status, headers, body}.
+#if !FREEINK_DEVICE_STICKY
 void CrossPointWebServer::handleRelay() {
   if (!SETTINGS.pluginsEnabled) {
     server->send(403, "text/plain", "plugin system disabled");
@@ -2544,6 +2578,7 @@ void CrossPointWebServer::handleFetch() {
           (unsigned)written, millis() - fetchStartedAt, browserConnected ? "connected" : "disconnected", url.c_str());
   sendFetchResult(200, out);
 }
+#endif
 
 // POST /api/plugin-fs?plugin=<name>&path=<path> with the file contents as a
 // multipart file part. A plugin writes a small file to SD. Multipart, not a raw
@@ -2811,6 +2846,7 @@ void CrossPointWebServer::handlePluginJobStatus() {
   server->send(200, "application/json", msg);
 }
 
+#if !FREEINK_DEVICE_STICKY
 // WebSocket callback trampoline
 void CrossPointWebServer::wsEventCallback(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
   if (wsInstance) {
@@ -3002,6 +3038,7 @@ void CrossPointWebServer::onWebSocketEvent(uint8_t num, WStype_t type, uint8_t* 
       break;
   }
 }
+#endif
 
 // --- Font management handlers ---
 

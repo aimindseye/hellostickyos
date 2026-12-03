@@ -291,7 +291,9 @@ class EpubReaderActivity final : public ReaderActivity {
   int readerTopInset() const;
   void openStickyOptions();
   void handleStickyOption();
-  int stickyOption = -1;
+  enum class StickyOption { None = -1, Contents, Search, Bookmark, TextSize, Done };
+  StickyOption stickyOption = StickyOption::None;
+  uint8_t stickyTextSize = 0;
   std::string stickyBookTitle;
   bool bookmarkPreview = false;
   bool handleLoadFailure() override;
@@ -329,7 +331,9 @@ class EpubReaderActivity final : public ReaderActivity {
   bool makeRoomForChapterBuild();
   bool canStartRemoteRadio() const override { return !section || !section->isBuilding(); }
   bool remoteShortcut(bool readerMenu) override;
-  bool inputOverPage() const override { return overlay != Overlay::None || endOfBookMenuActive(); }
+  bool inputOverPage() const override {
+    return overlay != Overlay::None || overlayPopup.isActive() || endOfBookMenuActive();
+  }
   bool pageTurn(bool isForward) override;
   bool skipPages(int amount) override;
   bool isAtEndOfBook() const override;

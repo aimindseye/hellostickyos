@@ -7,7 +7,6 @@
 #include <I18n.h>
 
 #include "CrossPointSettings.h"
-#include "KOReaderCredentialStore.h"
 #include "MappedInputManager.h"
 #include "ReaderUtils.h"
 #include "apps_local/ui/Rotation.h"

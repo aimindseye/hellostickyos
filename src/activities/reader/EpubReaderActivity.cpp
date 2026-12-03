@@ -45,8 +45,10 @@
 #include "EpubReaderFootnoteSelectActivity.h"
 #include "EpubReaderPercentSelectionActivity.h"
 #include "EpubReaderUtils.h"
+#if !FREEINK_DEVICE_STICKY
 #include "KOReaderCredentialStore.h"
 #include "KOReaderSyncActivity.h"
+#endif
 #include "MappedInputManager.h"
 #include "ProgressMapper.h"
 #include "QrDisplayActivity.h"
@@ -546,8 +548,13 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
       return;
     }
     if (clipping.action == ClippingResult::Action::Lookup || clipping.action == ClippingResult::Action::Translate) {
-      auto page = section ? section->loadPage(section->currentPage) : nullptr;
-      if (!page) {
+      const bool sticky = BoardConfig::isSticky();
+      std::unique_ptr<Page> page;
+      if (section) {
+        const int backdropPage = sticky ? pageNumber + clipping.lookupPageOffset : section->currentPage;
+        page = section->loadPage(backdropPage);
+      }
+      if (!page && !sticky) {
         LOG_ERR("CLIP", "Failed to load lookup page");
         requestUpdate();
         return;
@@ -579,9 +586,12 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
                                     clipping.action == ClippingResult::Action::Translate
                                         ? SETTINGS.translationDictionaryName
                                         : SETTINGS.dictionaryName),
-          BoardConfig::isSticky() ? stickyBookTitle : "");
+          sticky ? stickyBookTitle : "", clipping.lookupHighlights);
       if (!lookup) {
         LOG_ERR("CLIP", "OOM: dictionary lookup activity");
+        clippingMessage = StrId::STR_DICT_LOW_MEMORY;
+        showClippingMessage = true;
+        clippingMessageTime = millis();
         requestUpdate();
         return;
       }
@@ -769,41 +779,74 @@ bool EpubReaderActivity::readerMenuTapAllowed(int x, int y) const {
   return !EpubReaderUtils::linkAtPoint(currentPageLinks, x, y, currentPageLinkMarginLeft, currentPageLinkMarginTop);
 }
 void EpubReaderActivity::openStickyOptions() {
-  if (!epub || isAtEndOfBook()) return;
+  if (!epub) return;
   RenderLock lock;
+  if (isAtEndOfBook() || overlayPopup.isActive() || !presentationComplete()) return;
   readingPace.pause();
   automaticPageTurnActive = false;
   pendingManualTurn = 0;
   pendingManualTurnTouch = false;
-  const char* choices[] = {"Contents", currentPageBookmarked ? "Remove bookmark" : "Add bookmark", "Text size", "Done"};
-  overlayPopup.show("Reading options", stickyBookTitle.c_str(), choices, 4, 0,
-                    [this](int choice) { stickyOption = choice; });
+  const char* choices[] = {"Contents", "Find in book", currentPageBookmarked ? "Remove bookmark" : "Add bookmark",
+                           "Text size", "Done"};
+  overlayPopup.show("Reading options", stickyBookTitle.c_str(), choices, std::size(choices), 0,
+                    [this](int choice) { stickyOption = static_cast<StickyOption>(choice); });
   overlayPopup.useBottomSheet();
   requestUpdate();
 }
 
 void EpubReaderActivity::handleStickyOption() {
-  const int choice = std::exchange(stickyOption, -1);
-  if (choice == 0) {
-    onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction::SELECT_CHAPTER);
-  } else if (choice == 1) {
-    addBookmark();
-  } else if (choice == 2) {
-    RenderLock lock;
-    static constexpr const char* labels[] = {"Small", "Default", "Large", "Done"};
-    const int selected = SETTINGS.fontPointSize <= 12 ? 0 : SETTINGS.fontPointSize >= 18 ? 2 : 1;
-    overlayPopup.show("Text size", labels, 4, selected,
-                      [this](int size) { if (size >= 0 && size < 3) stickyOption = 4 + size; });
-    overlayPopup.useBottomSheet();
-    requestUpdate();
-  } else if (choice >= 4 && choice <= 6) {
-    static constexpr uint8_t sizes[] = {12, 14, 18};
-    const auto size = sizes[choice - 4];
-    if (SETTINGS.fontPointSize == size) return;
+  const auto size = std::exchange(stickyTextSize, 0);
+  if (size && SETTINGS.fontPointSize != size) {
     RenderLock lock;
     SETTINGS.fontPointSize = size;
     applyReaderTextSettings();
-    requestUpdate();
+  }
+
+  using Action = EpubReaderMenuActivity::MenuAction;
+  switch (std::exchange(stickyOption, StickyOption::None)) {
+    case StickyOption::Contents:
+      onReaderMenuConfirm(Action::SELECT_CHAPTER);
+      break;
+    case StickyOption::Search:
+      onReaderMenuConfirm(Action::SEARCH);
+      break;
+    case StickyOption::Bookmark:
+      addBookmark();
+      break;
+    case StickyOption::TextSize: {
+      RenderLock lock;
+      loadTextSheetSizes();
+      const int count = std::min<int>(textSheetSizeCount, 3);
+      std::array<uint8_t, 3> sizes{};
+      const char* labels[4]{};
+      if (count == 1) {
+        sizes[0] = textSheetSizes[0];
+        labels[0] = "Medium";
+      } else if (count >= 2) {
+        sizes[0] = textSheetSizes[0];
+        sizes[count - 1] = textSheetSizes[textSheetSizeCount - 1];
+        labels[0] = "Small";
+        labels[count - 1] = "Larger";
+        if (count == 3) {
+          sizes[1] = textSheetSizes[(textSheetSizeCount - 1) / 2];
+          labels[1] = "Medium";
+        }
+      }
+      labels[count] = "Done";
+      int selected = 0;
+      if (count) {
+        const auto nearest = snapToNearestPointSize(sizes.data(), count, SETTINGS.fontPointSize);
+        selected = std::find(sizes.begin(), sizes.begin() + count, nearest) - sizes.begin();
+      }
+      overlayPopup.show("Text size", labels, count + 1, selected, [this, sizes, count](int index) {
+        if (index >= 0 && index < count) stickyTextSize = sizes[index];
+      });
+      overlayPopup.useBottomSheet();
+      break;
+    }
+    case StickyOption::None:
+    case StickyOption::Done:
+      break;
   }
 }
 
@@ -954,12 +997,20 @@ void EpubReaderActivity::loop() {
   }
 
   if (overlayPopup.isActive()) {
+    const bool stickyPopup = BoardConfig::isSticky();
+    bool repaint = false;
     {
       RenderLock lock;
       lastPageTurnTime = millis();
-      overlayPopup.handleInput(mappedInput, [this] { requestUpdate(); });
+      overlayPopup.handleInput(mappedInput, [this, stickyPopup, &repaint] {
+        if (stickyPopup) repaint = true;
+        else requestUpdate();
+      });
     }
-    if (BoardConfig::isSticky()) handleStickyOption();
+    if (stickyPopup && repaint) {
+      handleStickyOption();
+      requestUpdate();
+    }
     return;
   }
   const bool sticky = BoardConfig::isSticky();
@@ -1595,8 +1646,10 @@ unsigned long EpubReaderActivity::confirmLongPressThreshold() const {
     case CrossPointSettings::LP_MENU_DICTIONARY:
     case CrossPointSettings::LP_MENU_CREATE_CLIPPING:
       return ReaderUtils::BOOKMARK_HOLD_MS;
+#if !FREEINK_DEVICE_STICKY
     case CrossPointSettings::LP_MENU_KOSYNC:
-      return KOREADER_STORE.hasCredentials() ? ReaderUtils::GO_HOME_MS : 0;
+      return !BoardConfig::isSticky() && KOREADER_STORE.hasCredentials() ? ReaderUtils::GO_HOME_MS : 0;
+#endif
     case CrossPointSettings::LP_MENU_READER_MENU:
     case CrossPointSettings::LP_MENU_DISABLED:
     default:
@@ -1605,7 +1658,10 @@ unsigned long EpubReaderActivity::confirmLongPressThreshold() const {
 }
 
 bool EpubReaderActivity::launchKOReaderSync() {
-  if (!KOREADER_STORE.hasCredentials()) return false;
+#if FREEINK_DEVICE_STICKY
+  return false;
+#else
+  if (BoardConfig::isSticky() || !KOREADER_STORE.hasCredentials()) return false;
 
   RenderLock renderLock;
 
@@ -1651,6 +1707,7 @@ bool EpubReaderActivity::launchKOReaderSync() {
   activityManager.replaceActivity(std::make_unique<KOReaderSyncActivity>(
       renderer, mappedInput, savedEpubPath, localPos, std::move(localKoPos), std::move(localChapterName)));
   return true;
+#endif
 }
 
 void EpubReaderActivity::applyInitialOrientation() {
@@ -4320,7 +4377,10 @@ void EpubReaderActivity::buildMoreActions() {
   moreItems.push_back({MA::FINISH_BOOK, completionMenuLabelId()});
   moreItems.push_back({MA::BOOK_DICTIONARIES, StrId::STR_BOOK_DICTIONARIES});
   moreItems.push_back({MA::AUTO_PAGE_TURN, StrId::STR_AUTO_TURN_PAGES_PER_MIN});
-  if (KOREADER_STORE.hasCredentials()) moreItems.push_back({MA::SYNC, StrId::STR_SYNC_PROGRESS});
+#if !FREEINK_DEVICE_STICKY
+  if (!BoardConfig::isSticky() && KOREADER_STORE.hasCredentials())
+    moreItems.push_back({MA::SYNC, StrId::STR_SYNC_PROGRESS});
+#endif
 }
 
 std::string EpubReaderActivity::moreRowName(int row) const {

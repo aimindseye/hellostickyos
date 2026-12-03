@@ -22,6 +22,7 @@
 
 #include <climits>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "../../activities/Activity.h"
@@ -116,6 +117,7 @@ class StudyActivity final : public Activity {
 
   void refreshStats();
   void buildDeckModel(studyui::DeckModel& out) const;
+  const char* displayDeckTitle() const { return deckTitle_.empty() ? deck_.meta().name : deckTitle_.c_str(); }
   void routeAction(const fui::ActionEvent& event);
 
   bool fitsAsDrawn(int fontId, const char* text, int maxWidth) const;
@@ -269,6 +271,7 @@ class StudyActivity final : public Activity {
   int deckIndex_ = 0;
   // The open deck's directory, /study/<name>; empty until a deck is open.
   char deckDir_[64] = "";  // "/study/" + a 40-char slug, with room to spare
+  std::string deckTitle_;
 
   // Armed by armResume(): the queue index to hand out first, once, and the
   // face it was left on. -1 when there is nothing to resume.

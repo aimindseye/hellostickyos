@@ -11,6 +11,10 @@
 
 static std::vector<std::string> installed;
 namespace DictionaryRegistry {
+void discover(std::vector<DictionaryEntry>& entries) {
+  entries.clear();
+  for (const auto& folder : installed) entries.push_back({folder, "stardict"});
+}
 bool resolveBasePath(const char* name, std::string& base) {
   for (const auto& folder : installed) {
     if (folder == name) {
@@ -70,5 +74,17 @@ int main() {
   assert(!dictionarydefaults::apply(s));
   s.language = static_cast<uint8_t>(Language::FR);
   assert(!dictionarydefaults::apply(s));
+  CrossPointSettings sticky;
+  sticky.translationDictionaryAuto = false;
+  installed = {"Classroom dictionary", "Classroom dictionary", "WikDict ES-EN"};
+  assert(!dictionarydefaults::apply(sticky));
+  assert(dictionarydefaults::apply(sticky, true));
+  assert(strcmp(sticky.dictionaryName, "Classroom dictionary") == 0);
+  sticky.dictionaryName[0] = '\0';
+  installed.push_back("Second dictionary");
+  assert(!dictionarydefaults::apply(sticky, true));
+  installed = {"Classroom dictionary"};
+  sticky.dictionaryAuto = false;
+  assert(!dictionarydefaults::apply(sticky, true));
   return 0;
 }

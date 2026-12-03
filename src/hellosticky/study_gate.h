@@ -6,10 +6,32 @@
 
 namespace hellosticky {
 
+enum GoalCategory : uint8_t { GoalReading = 1, GoalFlashcards = 2, GoalTutor = 4 };
+inline constexpr uint8_t allGoalCategories = GoalReading | GoalFlashcards | GoalTutor;
+
+struct GoalRule {
+  const char* key;
+  const char* label;
+  uint8_t categories;
+  uint8_t required;
+};
+
+inline constexpr std::array<GoalRule, 9> goalRules{{
+    {"any_one", "Any 1 goal (default)", allGoalCategories, 1},
+    {"any_two", "Any 2 goals", allGoalCategories, 2},
+    {"all_three", "All 3 goals", allGoalCategories, 3},
+    {"reading", "Reading", GoalReading, 1},
+    {"flashcards", "Flashcards", GoalFlashcards, 1},
+    {"tutor", "Tutor or Spiral Review", GoalTutor, 1},
+    {"reading_flashcards", "Reading + Flashcards", GoalReading | GoalFlashcards, 2},
+    {"reading_tutor", "Reading + Tutor", GoalReading | GoalTutor, 2},
+    {"flashcards_tutor", "Flashcards + Tutor", GoalFlashcards | GoalTutor, 2},
+}};
+
 struct ParentConfig {
   bool gateEnabled = true;
   int resetHourLocal = 4;
-  int questsRequired = 1;
+  uint8_t goalRuleIndex = 0;
   int reqReadingMinutes = 15;
   int minPageTurnSeconds = 15;
   int maxPageTurnSeconds = 120;
@@ -17,6 +39,7 @@ struct ParentConfig {
   int voiceHoldMs = 400;
   int maxClipSeconds = 180;
   std::string timezone;
+  bool wifiAutoConnect = false;
   std::string wifiSsid;
   std::string wifiPassword;
   int reqFlashcards = 20;
@@ -32,6 +55,8 @@ struct ParentConfig {
   int quietStartMin = 21 * 60;  // 21:00
   int quietEndMin = 7 * 60;     // 07:00
   bool quietLockGames = true;
+
+  const GoalRule& goalRule() const { return goalRules[goalRuleIndex]; }
 };
 
 struct DailyProgress {
@@ -85,6 +110,7 @@ class StudyGate {
   void loadFromNvs();
   bool saveToNvs();
   bool recordTutorPass(int DailyProgress::* counter, int reward, uint64_t attempt);
+  bool studyGoalsMet() const { return completedQuestCount() >= cfg_.goalRule().required; }
   void checkAndAwardDailyBonus();
 
   ParentConfig cfg_;

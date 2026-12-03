@@ -78,6 +78,7 @@ class ClipSelectionActivity final : public Activity {
   Rect handleRect(int index, bool start) const;
   Rect actionRect() const;
   int selectionActionCount() const;
+  int selectionActionAt(int x, int y) const;
   std::string readerTitle;
   ClippingResult::Action selectionAction(int index) const;
   int selectionTop() const;

@@ -25,6 +25,7 @@ class BookSearchActivity final : public UiListActivity {
  private:
   struct Match {
     uint16_t spine = 0;
+    uint8_t offset = 0, length = 0;
     char anchor[96]{}, snippet[128]{};
   };
   // 64 bounded chapter results (~14 KiB), owned by the fallible activity allocation.
@@ -34,6 +35,7 @@ class BookSearchActivity final : public UiListActivity {
     XML_Parser parser = nullptr;
     char query[65]{}, prefix[65]{}, recent[128]{}, snippet[128]{}, anchor[96]{}, matchAnchor[96]{};
     int length = 0, matched = 0, used = 0, recentEnd = 0, recentCount = 0, skip = 0, after = 0;
+    uint8_t matchOffset = 0;
     bool found = false, failed = false, previousSpace = true;
     unsigned char previousByte = 0;
     ~SearchStream();
@@ -47,7 +49,6 @@ class BookSearchActivity final : public UiListActivity {
   std::shared_ptr<Epub> book;
   char query[65]{}, status[128]{};
   freeink::ui::ListProps props;
-  freeink::ui::ListItem row;
   int count = 0, spine = 0, errors = 0;
   bool searching = false, plainText = false;
   // One KiB output and one KiB ZIP input persist between loop turns.
@@ -59,4 +60,6 @@ class BookSearchActivity final : public UiListActivity {
   freeink::ui::ButtonProps searchButton;
   void openQuery();
   static void provide(void*, uint16_t, freeink::ui::ListItem&);
+  static void drawMatch(void*, freeink::ui::DrawTarget&, freeink::ui::Rect, freeink::ui::TextStyle,
+                        const freeink::ui::ListItem&);
 };

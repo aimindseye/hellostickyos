@@ -191,14 +191,33 @@ int definitionSheetTop(const GfxRenderer& renderer) {
   return height - std::clamp(height / 3, 205, 290);
 }
 
-hellosticky::bento::Box definitionPageButton(int width, int height, bool next) {
-  return {next ? width - 138 : 54, height - 104, 84, 40};
+int definitionFooterY(const GfxRenderer& renderer) {
+  return renderer.getScreenHeight() - 42 - renderer.getLineHeight(UI_10_FONT_ID);
+}
+
+hellosticky::bento::Box definitionPageButton(const GfxRenderer& renderer, bool next) {
+  return {next ? renderer.getScreenWidth() - 138 : 54, definitionFooterY(renderer) - 44, 84, 40};
+}
+
+int lookupBackdropShift(const std::vector<ReaderLookupHighlight>& highlights, int top, int bottom) {
+  if (highlights.empty()) return 0;
+  int firstY = highlights.front().y;
+  int lastY = firstY;
+  for (const auto& highlight : highlights) {
+    firstY = std::min(firstY, highlight.y);
+    lastY = std::max(lastY, highlight.y + highlight.height);
+  }
+  // Move a selection from under the sheet into view. For an unusually tall
+  // selection, keep its start visible and use the sheet heading as context.
+  return std::min(0, std::max(top - firstY, bottom - lastY));
 }
 }  // namespace
 
 void DictionaryDefinitionActivity::setReaderBackdrop(std::unique_ptr<Page> page, int left, int top,
-                                                      std::string title, std::string dictionary) {
+                                                      std::string title, std::string dictionary,
+                                                      std::vector<ReaderLookupHighlight> highlights) {
   readerBackdrop = std::move(page);
+  readerHighlights = std::move(highlights);
   readerLeft = left;
   readerTop = top;
   readerTitle = std::move(title);
@@ -208,7 +227,8 @@ void DictionaryDefinitionActivity::setReaderBackdrop(std::unique_ptr<Page> page,
 DictionaryDefinitionActivity::BodyArea DictionaryDefinitionActivity::bodyArea() const {
   if (!readerTitle.empty()) {
     const int top = definitionSheetTop(renderer) + 69;
-    return {54, top, renderer.getScreenWidth() - 108, renderer.getScreenHeight() - top - 108};
+    const int bottom = definitionPageButton(renderer, false).y - 4;
+    return {54, top, renderer.getScreenWidth() - 108, bottom - top};
   }
   const auto body = dictionaryui::layout(uiTarget.deviceContext(), lookupDictionary != nullptr).body;
   return {body.x, body.y, body.width, body.height};
@@ -356,7 +376,7 @@ void DictionaryDefinitionActivity::wrapText() {
 void DictionaryDefinitionActivity::loopReaderDefinition() {
   if (!surfaceRevealed()) return;
   using Button = MappedInputManager::Button;
-  const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
+  const int width = renderer.getScreenWidth();
   int x = 0, y = 0;
   const bool tapped = mappedInput.wasScreenTapped(x, y);
   const hellosticky::bento::Box done{width - 128, definitionSheetTop(renderer) + 12, 74, 44};
@@ -368,9 +388,9 @@ void DictionaryDefinitionActivity::loopReaderDefinition() {
   RenderLock lock;
   const auto swipe = mappedInput.wasSwipe();
   if (mappedInput.wasReleased(Button::Down) || swipe == MappedInputManager::SwipeDir::Left ||
-      (tapped && definitionPageButton(width, height, true).contains(x, y))) turnPage(1);
+      (tapped && definitionPageButton(renderer, true).contains(x, y))) turnPage(1);
   if (mappedInput.wasReleased(Button::Up) || swipe == MappedInputManager::SwipeDir::Right ||
-      (tapped && definitionPageButton(width, height, false).contains(x, y))) turnPage(-1);
+      (tapped && definitionPageButton(renderer, false).contains(x, y))) turnPage(-1);
 }
 
 void DictionaryDefinitionActivity::loop() {
@@ -481,13 +501,25 @@ void DictionaryDefinitionActivity::renderReaderDefinition() {
   const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
   const int top = definitionSheetTop(renderer);
   const auto body = bodyArea();
+  const int backdropY = readerTop + lookupBackdropShift(readerHighlights, readerTop, top - 8);
   auto scope = renderer.getFontCacheManager()->createPrewarmScope();
-  if (readerBackdrop) readerBackdrop->render(renderer, SETTINGS.getReaderFontId(), readerLeft, readerTop);
+  if (readerBackdrop) readerBackdrop->render(renderer, SETTINGS.getReaderFontId(), readerLeft, backdropY);
   drawBody(definitionFontId, body.x, body.y);
   scope.endScanAndPrewarm();
   const auto previousClip = renderer.getClipRect();
   renderer.setClipRect(paper::contentInset, readerTop, width - 2 * paper::contentInset, top - readerTop);
-  if (readerBackdrop) readerBackdrop->render(renderer, SETTINGS.getReaderFontId(), readerLeft, readerTop);
+  if (readerBackdrop) {
+    readerBackdrop->render(renderer, SETTINGS.getReaderFontId(), readerLeft, backdropY);
+    const int shift = backdropY - readerTop;
+    // Add light-gray dots to the page without removing any of the text ink.
+    for (const auto& highlight : readerHighlights) {
+      const int y = highlight.y + shift;
+      for (int py = y + (y & 1); py < y + highlight.height; py += 2) {
+        for (int px = highlight.x + (highlight.x & 1); px < highlight.x + highlight.width; px += 2)
+          renderer.drawPixel(px, py, true);
+      }
+    }
+  }
   renderer.setClipRect(previousClip[0], previousClip[1], previousClip[2], previousClip[3]);
   paper::header(renderer, readerTitle.c_str(), nullptr, false);
 
@@ -499,11 +531,16 @@ void DictionaryDefinitionActivity::renderReaderDefinition() {
   drawBody(definitionFontId, body.x, body.y);
   const auto dictionary = renderer.truncatedText(UI_10_FONT_ID, ("Dictionary · " + readerDictionary).c_str(),
                                                  width - 116);
-  renderer.drawText(UI_10_FONT_ID, 54, height - 61, dictionary.c_str());
+  renderer.drawText(UI_10_FONT_ID, 54, definitionFooterY(renderer), dictionary.c_str());
   if (totalPages > 1) {
-    if (currentPage > 0) paper::button(renderer, definitionPageButton(width, height, false), "‹ Prev");
-    if (currentPage + 1 < totalPages)
-      paper::button(renderer, definitionPageButton(width, height, true), "Next ›");
+    const auto previous = definitionPageButton(renderer, false);
+    const auto next = definitionPageButton(renderer, true);
+    if (currentPage > 0) paper::button(renderer, previous, "‹ Prev");
+    if (currentPage + 1 < totalPages) paper::button(renderer, next, "Next ›");
+    char pageNumber[32];
+    std::snprintf(pageNumber, sizeof(pageNumber), "%d / %d", currentPage + 1, totalPages);
+    renderer.drawCenteredText(UI_10_FONT_ID, previous.y + (previous.h - renderer.getLineHeight(UI_10_FONT_ID)) / 2,
+                              pageNumber);
   }
   renderer.displayBuffer();
 }
@@ -548,7 +585,7 @@ void DictionaryDefinitionActivity::render(RenderLock&&) {
 }
 
 void DictionaryDefinitionActivity::turnPage(const int delta) {
-  if (!routingReady()) return;
+  if (!(readerTitle.empty() ? routingReady() : surfaceRevealed())) return;
   const int next = std::clamp(currentPage + delta, 0, totalPages - 1);
   if (next == currentPage) return;
   currentPage = next;

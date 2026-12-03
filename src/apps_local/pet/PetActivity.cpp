@@ -55,6 +55,11 @@ void PetActivity::onEnter() {
     return;
   }
   loaded = store.load(profile, writable);
+  // Apply the Sticky PET mode before scanning old reading gaps.
+  if (loaded && BoardConfig::isSticky() && profile.mode != pet::Mode::Relaxed) {
+    profile.mode = pet::Mode::Relaxed;
+    scanChanged = true;
+  }
   applyShopInventory();
   historyStore.load(history, historyWritable);
   chosenSpecies = profile.species;
@@ -582,7 +587,7 @@ void PetActivity::back() {
   }
 }
 void PetActivity::saveSettings(bool acceptExpiry) {
-  if (!writable) return;
+  if (!writable || BoardConfig::isSticky()) return;
   draft = profile;
   draft.mode = selectedMode;
   const auto now = std::time(nullptr);
@@ -734,6 +739,7 @@ void PetActivity::action(fui::ActionId action, int value) {
       authorizePetChange(pet::View::Settings);
       return;
     case petui::SelectMode:
+      if (BoardConfig::isSticky()) return;
       if (value >= 0 && value < 4) selectedMode = pet::Mode(value);
       show(pet::View::Settings);
       return;
@@ -1404,6 +1410,7 @@ void PetActivity::render(RenderLock&&) {
   model.memoryReturn = memoryReturn;
   model.lifeReturn = lifeReturn;
   model.selectedMode = selectedMode;
+  model.relaxedOnly = BoardConfig::isSticky();
   model.dateOrder = dateformat::fromStored(SETTINGS.dateFormat);
   model.selectedGame = selectedGame;
   model.now = std::time(nullptr);

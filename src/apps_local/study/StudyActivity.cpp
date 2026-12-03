@@ -23,6 +23,7 @@
 #include "../../components/UITheme.h"
 #include "../../util/QrUtils.h"
 #include "../Shelf.h"
+#include "../flashcards/DeckTitle.h"
 #include "../flashcards/FlashHistoryActivity.h"
 #include "../flashcards/FlashScreens.h"
 #include "../flashcards/FlashSettingsActivity.h"
@@ -53,6 +54,7 @@ namespace {
 // says "mandarin". findDeckDir scans for whichever single deck is installed.
 constexpr const char* kStudyRoot = "/study";
 constexpr const char* kFontsDirName = "fonts";
+constexpr uint8_t kStickySmartTextSize = 1;  // 14 pt for automatic sizing.
 
 // The footer. One height for both faces, because it is drawn on the question
 // side too: docs/design-language.md asks a layout to reserve the space a
@@ -568,6 +570,7 @@ bool StudyActivity::openDeck() {
   } else {
     note_.useBuffer(nullptr, 0);
   }
+  if (drawsOwnStationeryFrame()) deckTitle_ = flashcards::displayDeckTitle(deck_.meta().name);
   LOG_INF("STUDY", "Deck '%s': %d cards", deck_.meta().name, deck_.noteCount());
   return true;
 }
@@ -1977,7 +1980,7 @@ void StudyActivity::buildDeckModel(studyui::DeckModel& out) const {
       std::snprintf(out.syncSubtitle, sizeof(out.syncSubtitle), "%s", tr(STR_UI_PAIRED_B6A18E));
     }
   }
-  out.name = deck_.meta().name;
+  out.name = displayDeckTitle();
   out.due = dueTotal_;
   out.fresh = newTotal_;
   out.total = deck_.noteCount();
@@ -2187,7 +2190,7 @@ void StudyActivity::render(RenderLock&&) {
     buildDeckModel(model);
     if (view_ == View::Complete) {
       flashui::SessionModel result;
-      result.deck = deck_.meta().name;
+      result.deck = displayDeckTitle();
       result.session = sessionSummary_;
       result.error = writeFailed_;
       if (drawsOwnStationeryFrame()) {
@@ -2222,7 +2225,7 @@ void StudyActivity::render(RenderLock&&) {
     const auto device = target.deviceContext();
     toybox::Frame frame(target, device, noInput, interactions_, nullptr, toybox::headerStatus(renderer));
     toybox::Screen screen(frame);
-    cardUi_.deck = deck_.meta().name;
+    cardUi_.deck = displayDeckTitle();
     cardUi_.remaining = (queueCount_ - queuePos_) + learningCount_ + 1;
     cardUi_.answer = face_ == Face::Answer;
     cardUi_.canUndo = undo_.valid;
@@ -2244,7 +2247,8 @@ void StudyActivity::render(RenderLock&&) {
                        textLayoutHeight_ == contentLayout.content.height && textLayoutPreferences_ == preferences;
     if (!reuse) {
       const uint32_t started = millis();
-      textSizeChoice_ = smart ? flashcards::kLargestTextSize : manual;
+      const uint8_t smartSize = drawsOwnStationeryFrame() ? kStickySmartTextSize : flashcards::kLargestTextSize;
+      textSizeChoice_ = smart ? smartSize : manual;
       for (;;) {
         target.setFont(4, flashcards::textSizeFont(textSizeChoice_));
         cardTextPages_ = plain ? flashui::textPage(target, contentLayout.content, plainText, smart ? -2 : -1,

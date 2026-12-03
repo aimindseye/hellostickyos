@@ -31,7 +31,8 @@ class DictionaryDefinitionActivity final : public Activity, protected UiAppHost 
         htmlDefinition(htmlDefinition),
         captureNotice(captureNotice) {}
 
-  void setReaderBackdrop(std::unique_ptr<Page> page, int left, int top, std::string title, std::string dictionary);
+  void setReaderBackdrop(std::unique_ptr<Page> page, int left, int top, std::string title, std::string dictionary,
+                         std::vector<ReaderLookupHighlight> highlights);
   bool drawsOwnStationeryFrame() const override { return !readerTitle.empty(); }
   void enableLookup(Dictionary& dictionary, const std::string& query);
   void onEnter() override;
@@ -67,6 +68,7 @@ class DictionaryDefinitionActivity final : public Activity, protected UiAppHost 
   void loopReaderDefinition();
   std::unique_ptr<Page> readerBackdrop;
   std::string readerTitle, readerDictionary;
+  std::vector<ReaderLookupHighlight> readerHighlights;
   int readerLeft = 0, readerTop = 0;
 
   bool layoutHtmlPages();

@@ -5,11 +5,13 @@
 #include <Memory.h>
 #include <Txt.h>
 
+#include <array>
 #include <cctype>
 #include <cstring>
 
 #include "../../activities/util/KeyboardEntryActivity.h"
 #include "../ui/PixelMenuTheme.h"
+#include "../ui/WrapLine.h"
 #include "hellosticky/stationery_shell.h"
 namespace fui = freeink::ui;
 BookSearchActivity::SearchStream::~SearchStream() {
@@ -31,6 +33,7 @@ bool BookSearchActivity::SearchStream::begin(const char* value) {
   pixelui::copyCaps(query, sizeof(query), value);
   length = std::strlen(query);
   matched = used = recentEnd = recentCount = skip = after = 0;
+  matchOffset = 0;
   found = failed = false;
   previousSpace = true;
   previousByte = 0;
@@ -95,15 +98,13 @@ void XMLCALL BookSearchActivity::SearchStream::text(void* context, const XML_Cha
       if (s.matched == s.length) {
         s.found = true;
         std::snprintf(s.matchAnchor, sizeof(s.matchAnchor), "%s", s.anchor);
-        int first = (s.recentEnd - s.recentCount + 128) % 128;
-        while (s.recentCount > 0 && (static_cast<unsigned char>(s.recent[first]) & 0xc0) == 0x80) {
+        const int take = std::min({76, s.length + 32, s.recentCount});
+        int first = (s.recentEnd - take + 128) % 128;
+        while (first != s.recentEnd && (static_cast<unsigned char>(s.recent[first]) & 0xc0) == 0x80)
           first = (first + 1) % 128;
-          --s.recentCount;
-        }
-        const int take = std::min(76, s.recentCount);
-        first = (s.recentEnd - take + 128) % 128;
-        while ((static_cast<unsigned char>(s.recent[first]) & 0xc0) == 0x80) first = (first + 1) % 128;
-        for (int p = first; p != s.recentEnd && s.used < 76; p = (p + 1) % 128) s.snippet[s.used++] = s.recent[p];
+        for (int p = first; p != s.recentEnd; p = (p + 1) % 128) s.snippet[s.used++] = s.recent[p];
+        // The search and snippet share the same whitespace normalization.
+        s.matchOffset = s.used - s.length;
       }
     }
     s.previousByte = c;
@@ -179,6 +180,8 @@ void BookSearchActivity::completeChapter(bool ok) {
   if (stream.found) {
     auto& match = matches[count++];
     match.spine = uint16_t(spine);
+    match.offset = stream.matchOffset;
+    match.length = stream.length;
     std::snprintf(match.anchor, sizeof(match.anchor), "%s", stream.matchAnchor);
     std::snprintf(match.snippet, sizeof(match.snippet), "%s", stream.snippet);
   } else if (!ok || stream.failed) {
@@ -243,6 +246,50 @@ void BookSearchActivity::provide(void* context, uint16_t index, fui::ListItem& i
   item.label = s.matches[index].snippet;
   item.actionValue = index;
 }
+void BookSearchActivity::drawMatch(void* context, fui::DrawTarget& target, const fui::Rect box,
+                                   fui::TextStyle style, const fui::ListItem& item) {
+  const auto& activity = *static_cast<BookSearchActivity*>(context);
+  const auto& match = activity.matches[item.actionValue];
+  const int lineHeight = target.lineHeight(style.font);
+  if (lineHeight <= 0 || box.empty()) return;
+  const unsigned matchStart = match.offset;
+  const unsigned matchEnd = matchStart + match.length;
+  struct Line {
+    unsigned start, end;
+  };
+  std::array<Line, 3> lines;
+  const int maxLines = std::min<int>(lines.size(), box.height / lineHeight);
+  int count = 0;
+  unsigned start = 0;
+  char part[sizeof(match.snippet)];
+  // Wrap conservatively using bold widths, then paint only the matching run in bold.
+  style.bold = true;
+  while (match.snippet[start] && count < maxLines) {
+    const auto wrapped = pagedtext::wrapLine(target, match.snippet, start, box.width, style, part, sizeof(part));
+    lines[count++] = {start, wrapped.end};
+    start = wrapped.after;
+  }
+  style.maxLines = 1;
+  int y = box.y + (box.height - count * lineHeight) / 2;
+  for (int i = 0; i < count; ++i, y += lineHeight) {
+    const auto [first, end] = lines[i];
+    int x = box.x;
+    const auto draw = [&](unsigned from, unsigned to, bool bold) {
+      if (from >= to) return;
+      std::memcpy(part, match.snippet + from, to - from);
+      part[to - from] = '\0';
+      style.bold = bold;
+      target.text(fui::makeRect(x, y, std::max(0, box.right() - x), lineHeight), part, style);
+      const auto weight = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+      x += activity.renderer.getTextAdvanceX(UI_10_FONT_ID, part, weight);
+    };
+    const unsigned boldStart = std::clamp(matchStart, first, end);
+    const unsigned boldEnd = std::clamp(matchEnd, first, end);
+    draw(first, boldStart, false);
+    draw(boldStart, boldEnd, true);
+    draw(boldEnd, end, false);
+  }
+}
 void BookSearchActivity::buildScreen(UiScreen& screen) {
   pixelui::FontScope fonts(uiTarget, renderer, true);
   pixelui::begin(screen);
@@ -271,6 +318,13 @@ void BookSearchActivity::buildScreen(UiScreen& screen) {
   props = {};
   pixelui::styleList(props, true);
   props.labelText.maxLines = 3;
+  if (BoardConfig::isSticky()) {
+    props.labelText.font = fui::GfxRendererTarget::FONT_CONTENT;
+    uiTarget.setFont(props.labelText.font, UI_10_FONT_ID);
+    props.labelText.bold = false;
+    props.drawLabel = drawMatch;
+    props.drawLabelCtx = this;
+  }
   props.rowHeight = 84;
   props.rowProvider = provide;
   props.rowProviderCtx = this;

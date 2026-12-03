@@ -46,16 +46,22 @@ class QuestStatusActivity final : public Activity {
     const auto& gate = StudyGate::instance();
     const auto& cfg = gate.config();
     const auto& progress = gate.progress();
+    const auto& rule = cfg.goalRule();
+    const bool tutorPassed = progress.tutorLessonsPassed > 0 || progress.spiralReviewsPassed > 0;
     char count[48], reading[48], cards[48], tutor[64], spiral[64];
-    std::snprintf(count, sizeof(count), "%d goals done · %d needed", gate.completedQuestCount(), cfg.questsRequired);
+    std::snprintf(count, sizeof(count), "%d goals done · %d needed", gate.completedQuestCount(), rule.required);
     std::snprintf(reading, sizeof(reading), "Read  ·  %d of %d minutes", progress.readingMinutes, cfg.reqReadingMinutes);
     std::snprintf(cards, sizeof(cards), "Study  ·  %d of %d cards", progress.flashcardsReviewed, cfg.reqFlashcards);
     std::snprintf(tutor, sizeof(tutor), "Tutor  ·  Pass a lesson with %d%%", cfg.reqTutorAccuracyPct);
     std::snprintf(spiral, sizeof(spiral), "OR Spiral Review  ·  %d of 3 correct", cfg.reqSpiralPassScore);
-    const char* rows[] = {gate.gamesLockMessage(), cfg.gateEnabled ? count : "Study-to-Play is off",
-                           reading, cards, progress.tutorLessonsPassed || progress.spiralReviewsPassed
-                                               ? "Tutor or Spiral Review  ·  Complete" : tutor,
-                           progress.tutorLessonsPassed || progress.spiralReviewsPassed ? nullptr : spiral};
+    const char* rows[] = {
+        gate.gamesLockMessage(),
+        cfg.gateEnabled ? count : "Study-to-Play is off",
+        (rule.categories & GoalReading) ? reading : nullptr,
+        (rule.categories & GoalFlashcards) ? cards : nullptr,
+        (rule.categories & GoalTutor) ? (tutorPassed ? "Tutor or Spiral Review  ·  Complete" : tutor) : nullptr,
+        (rule.categories & GoalTutor) && !tutorPassed ? spiral : nullptr,
+    };
     const int gap = std::min(68, (renderer.getScreenHeight() - stationery::headerBottom - 56) / 6);
     int y = stationery::headerBottom + 22;
     for (const char* row : rows) {

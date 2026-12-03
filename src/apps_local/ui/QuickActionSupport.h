@@ -22,6 +22,8 @@ inline bool isShortcutSupported(Shortcut shortcut) {
       return FREEINK_CAP_BUZZER && BoardConfig::hasBuzzer();
     case Shortcut::Tilt:
       return !BoardConfig::isSticky() && halTiltSensor.isAvailable();
+    case Shortcut::Transfer:
+      return !BoardConfig::isSticky();
     case Shortcut::UsbDrive:
 #if defined(FREEINK_CAP_USB_MSC) && !FREEINK_CAP_USB_MSC
       return false;
