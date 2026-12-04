@@ -345,12 +345,10 @@ check(not re.search(r"[ \t]+$", logo, re.MULTILINE),
       "the generated header has no trailing whitespace for the formatter to strip")
 check(logo.rstrip().endswith("};"), "the generated header closes the way clang-format leaves it")
 
-# The device mark and the site mark are one shape; identity.md tells maintainers
-# to change one and change the others, so their geometry must agree.
-site = read("site/assets/logo.svg")
-check('aria-label="CrossNext"' in site, "the site carries the CrossNext mark")
-check('viewBox="0 0 24 24"' in site, "the mark uses the shared pixel grid")
-check('CrossNext' in read("scripts/generate_logo.py"), "the generator owns the new identity")
+mark = read("src/images/logo.svg")
+check('aria-label="CrossNext"' in mark, "the firmware SVG carries the inherited mark")
+check('viewBox="0 0 24 24"' in mark, "the firmware SVG uses the shared pixel grid")
+check('CrossNext' in read("scripts/generate_logo.py"), "the generator owns the mark")
 
 for rel in ("src/activities/boot_sleep/BootActivity.cpp", "src/activities/boot_sleep/SleepActivity.cpp"):
     src = read(rel)

@@ -754,7 +754,7 @@ async def startup():
             decks.TOOLS = candidate
             break
     # The bundled CJK face, beside the tools. deploy.sh puts a raw copy there;
-    # the repo's site/study/NotoSansCJK.otf is NOT a fallback, because it is
+    # the repo's server/study-bridge/resources/NotoSansCJK.otf is NOT a fallback, because it is
     # stored brotli-compressed for the page and make_fonts cannot read it.
     if decks.TOOLS is not None and (decks.TOOLS / "NotoSansCJK.otf").is_file():
         decks.BUNDLED_CJK = decks.TOOLS / "NotoSansCJK.otf"

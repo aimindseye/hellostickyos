@@ -1,7 +1,7 @@
 """Generate the carousel's 18pt cut from the bundled Jersey 25 (SIL OFL).
 
 Requires fonttools[woff] and freetype-py. Existing font cuts are left intact.
-Source and license: site/assets/fonts/jersey25.woff2 and OFL-Jersey25.txt.
+Source and license: assets_local/reader-fonts/jersey25/jersey25.woff2 and OFL-Jersey25.txt.
 """
 from pathlib import Path
 import re
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def main():
     with tempfile.TemporaryDirectory() as temporary:
         source = Path(temporary) / "jersey25.ttf"
-        font = TTFont(ROOT / "site/assets/fonts/jersey25.woff2")
+        font = TTFont(ROOT / "assets_local/reader-fonts/jersey25/jersey25.woff2")
         font.flavor = None
         font.save(source)
         options = subset.Options()

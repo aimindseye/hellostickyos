@@ -51,12 +51,10 @@ mkdir -p "$STAGE/tools_local"
 rsync -a --exclude __pycache__ \
   "$REPO_ROOT/tools_local/study/" "$STAGE/tools_local/study/"
 
-# The face a CJK deck gets when its collection carries none of its template's
-# own: the installer page's copy, so the bridge and the page build a deck the
-# same way. The bridge looks for it beside the tools. The repo stores it
-# brotli-compressed for the page (tools_local/site/precompress.py), so it is
-# unpacked here, and refused if what comes out is not a font.
-uv run --quiet --with brotli python - "$REPO_ROOT/site/study/NotoSansCJK.otf" \
+# Stage the bundled CJK fallback beside the Study converter. The archived
+# copy is Brotli-compressed, so unpack and validate it before staging.
+FONT_SOURCE="$REPO_ROOT/server/study-bridge/resources"
+uv run --quiet --with brotli python - "$FONT_SOURCE/NotoSansCJK.otf" \
   "$STAGE/tools_local/study/NotoSansCJK.otf" <<'PY'
 import sys
 import brotli
@@ -66,9 +64,10 @@ try:
 except brotli.error:
     pass  # already a raw font
 if data[:4] not in (b"OTTO", b"\x00\x01\x00\x00"):
-    sys.exit("site/study/NotoSansCJK.otf did not unpack to a font")
+    sys.exit("NotoSansCJK.otf did not unpack to a font")
 open(sys.argv[2], "wb").write(data)
 PY
+cp "$FONT_SOURCE/NotoSansCJK-LICENSE.txt" "$STAGE/tools_local/study/"
 
 # make_fonts.py shells out to the repo's stock font converter, resolved
 # repo-relative (which in the image means /app/lib/EpdFont/scripts). The web

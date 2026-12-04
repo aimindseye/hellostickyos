@@ -8,3 +8,5 @@
 - [Security policy](../SECURITY.md) for reporting a vulnerability.
 
 For inherited CrossNext, CrossPlay, and CrossPoint engineering material, see the [reference index at v1.0.0](https://github.com/aimindseye/hellostickyos/blob/v1.0.0/docs/README.md) and [project credits](../CREDITS.md).
+
+The [archived website and browser emulator](https://github.com/aimindseye/hellostickyos/tree/b8ed3ff915b0d28ec33864e53b7a3ba846f99f67/site) are available in the last revision that shipped them.

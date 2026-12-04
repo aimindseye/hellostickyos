@@ -34,8 +34,7 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 # The packaging invariants that are purely about the command -- merge-bin's
 # three offsets per board, the magic numbers, the firmware.bin literal --
 # also live in host-tests/ship, which mutation-tests them. The overlap is
-# deliberate: this suite reaches further, into README.md, site/index.html
-# and site/api/firmware.js, and those cross-checks are the reason it exists.
+# deliberate: this suite also checks the local release instructions.
 WF="$ROOT/scripts_local/ship.sh"
 PARSER="$ROOT/lib/JsonParser/ReleaseJsonParser.cpp"
 
@@ -55,7 +54,7 @@ skip() {
   fi
 }
 
-for f in "$WF" "$PARSER" "$ROOT/README.md" "$ROOT/site/index.html"; do
+for f in "$WF" "$PARSER" "$ROOT/README.md"; do
   [ -f "$f" ] || { echo "FAIL release  missing $f"; exit 1; }
 done
 
@@ -135,10 +134,10 @@ while IFS= read -r line; do
       bad "flashing '$file' at 0x0 -- 0x0 is the bootloader on an S3, and only the merged image belongs there"
       ;;
   esac
-done < <(grep -rhE "write_flash +0x0" "$ROOT/README.md" "$ROOT/site/index.html")
+done < <(grep -rhE "write_flash +0x0" "$ROOT/README.md")
 
 # -- 4. nothing still points at the old app-only asset name --------------------
-if grep -rqE "crossplay-[^ ]*x4pro\.bin" "$ROOT/README.md" "$ROOT/site/index.html"; then
+if grep -rqE "crossplay-[^ ]*x4pro\.bin" "$ROOT/README.md"; then
   bad "the docs still name crossplay-<version>-x4pro.bin, which the release no longer publishes"
 else
   ok
@@ -1067,35 +1066,6 @@ elif [ "$(awk -v g="$GRACE_S" -v s="$STALL_MS" 'BEGIN{print (g*1000 > s) ? 1 : 0
   ok
 else
   bad "drive.py GRACE_S (${GRACE_S}s) must exceed DevSerialBridge kBulkStallMs (${STALL_MS}ms): the device gives up after the host stopped listening"
-fi
-
-# -- the Install button asks for a file the release actually publishes ---------
-#
-# site/api/firmware.js builds the download URL from a filename template rather
-# than looking the asset up, which is the trade that keeps the GitHub API's
-# per-IP rate limit off a shared server address. The cost is a literal filename
-# in a second file, and nothing else would ever notice it drifting: renaming the
-# artefact in the workflow leaves the site rendering perfectly, the button
-# reaching a 404, and every other check green.
-#
-# Read from the JS rather than listed here, so adding a third board fails until
-# the workflow names its image too.
-API="$ROOT/site/api/firmware.js"
-if [ ! -f "$API" ]; then
-  bad "site/api/firmware.js is gone -- the Install button has nothing to download from"
-else
-  ok
-  api_boards="$(grep -oE 'crossplay-\{tag\}-[a-z0-9]+-full\.bin' "$API" \
-                | sed -E 's/^crossplay-\{tag\}-//; s/-full\.bin$//' | sort -u)"
-  wf_boards="$(grep -oE 'crossplay-\$[{]?TAG[}]?-[a-z0-9]+-full\.bin' "$WF" \
-               | sed -E 's/^crossplay-\$[{]?TAG[}]?-//; s/-full\.bin$//' | sort -u)"
-  if [ -z "$api_boards" ]; then
-    bad "api/firmware.js names no -full.bin image, so the Install button can never download one"
-  elif [ "$api_boards" = "$wf_boards" ]; then
-    ok
-  else
-    bad "the Install button asks for [$(echo $api_boards)] and the release publishes [$(echo $wf_boards)]"
-  fi
 fi
 
 # One pio run invocation for both devices, and the reason is three files away.

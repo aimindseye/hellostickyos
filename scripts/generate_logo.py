@@ -46,11 +46,7 @@ def png(size=SIZE):
 
 def main():
  root=Path(__file__).resolve().parent.parent
- targets={'src/images/Logo120.h':header().encode(),'src/images/logo.svg':svg().encode(),'src/images/Logo120.png':png(),
-          'site/assets/logo.svg':svg().encode(),'site/assets/logo-dark.svg':svg('#fff').encode(),'site/assets/favicon.svg':svg('#000').encode()}
- targets['site/assets/apple-touch-icon.png']=png(180)
- for rel in ['site/assets/icon-192.png','site/assets/icon-512.png']:
-  if (root/rel).exists():targets[rel]=png(int(Path(rel).stem.split('-')[-1]))
+ targets={'src/images/Logo120.h':header().encode(),'src/images/logo.svg':svg().encode(),'src/images/Logo120.png':png()}
  if '--check' in sys.argv:
   stale=[p for p,want in targets.items() if not (root/p).exists() or (root/p).read_bytes()!=want]
   for p in stale:print('stale:',p,file=sys.stderr)

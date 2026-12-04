@@ -468,111 +468,6 @@ fi
 
 fi  # BLOCKING_TRIGGER
 
-# -- the emulator rebuild must be able to FAIL -------------------------------
-#
-# scripts_local/emulator-stale.sh answers three ways, and says so in its own
-# header: 0 stale, 1 fresh, 2 it could not look. crossplay-emulator.yml asked it
-# inside `if bash ...; then stale=true; else stale=false; fi`, which keeps only
-# "was that a zero" -- so the crash was recorded as fresh. Every later step in
-# that job is gated on `steps.stale.outputs.stale == 'true'`, so all of them
-# were skipped, and the job ended green having rebuilt nothing. That is
-# byte-for-byte the outcome of a genuinely fresh emulator, and site/emulator/ is
-# what the web page runs.
-#
-# EXECUTED against a fake script rather than grepped, for the reason at the top
-# of this file: the broken shape and the fixed one both contain the script's
-# name, both mention GITHUB_OUTPUT, and a grep for either matches both.
-EYML="$HERE/../../.github/workflows/crossplay-emulator.yml"
-lift_step "$EYML" 'Is the emulator behind its sources?' >"$WORK/stale.sh"
-[ -s "$WORK/stale.sh" ] || { echo "FAIL could not extract the staleness step from crossplay-emulator.yml"; exit 1; }
-
-stale_says() {  # label, the script's exit code, wanted step outcome, wanted output line
-  local label="$1" rc="$2" want="$3" line="$4" code got
-  rm -rf "$WORK/emu"; mkdir -p "$WORK/emu/scripts_local"
-  # "gone" is the script deleted or renamed rather than any exit code, which is
-  # the same family of non-answer and used to be filed as 'fresh' too.
-  if [ "$rc" != gone ]; then
-    printf '#!/bin/sh\necho "pretending"\nexit %s\n' "$rc" >"$WORK/emu/scripts_local/emulator-stale.sh"
-  fi
-  : >"$WORK/emu/gh_output"
-  # bash -eo pipefail is what GitHub Actions gives a `run:` block, and it is
-  # half of what made this subtle: a bare `bash script` returning 1 under -e
-  # would abort the step, so the fix has to hold the code without tripping it.
-  ( cd "$WORK/emu" && GITHUB_OUTPUT="$WORK/emu/gh_output" bash -eo pipefail "$WORK/stale.sh" ) >"$WORK/emu/log" 2>&1
-  code=$?
-  got=pass; [ $code -ne 0 ] && got=fail
-  checks=$((checks + 1))
-  if [ "$got" != "$want" ]; then
-    failed=$((failed + 1))
-    echo "FAIL ci-emulator  $label: emulator-stale.sh exited $rc and the step $got, wanted $want"
-    sed 's/^/       /' "$WORK/emu/log"
-    return
-  fi
-  checks=$((checks + 1))
-  if [ -n "$line" ] && ! grep -qx "$line" "$WORK/emu/gh_output"; then
-    failed=$((failed + 1))
-    echo "FAIL ci-emulator  $label: exit $rc did not record '$line' ($(tr '\n' ' ' < "$WORK/emu/gh_output"))"
-  elif [ -z "$line" ] && grep -q 'stale=' "$WORK/emu/gh_output"; then
-    failed=$((failed + 1))
-    echo "FAIL ci-emulator  $label: exit $rc still recorded '$(tr '\n' ' ' < "$WORK/emu/gh_output")'; a script that could not answer must not be filed as an answer, least of all as the answer that skips the rebuild"
-  fi
-}
-
-stale_says "0 means stale, and the rebuild runs"  0 pass "stale=true"
-stale_says "1 means fresh, and the job does nothing" 1 pass "stale=false"
-stale_says "2 is the script telling us it could not look" 2 fail ""
-# The script deleted, renamed or not executable: 127 is not one of the two real
-# answers either, and it used to be filed as 'fresh' by the same else branch.
-stale_says "a missing script is not an answer" gone fail ""
-
-# -- and the gate the staleness answer feeds --------------------------------
-#
-# Everything above proves the step ANSWERS correctly. It says nothing about
-# whether the answer is read correctly, and the rebuild is skipped by an `if:`
-# on every later step. Change one of those to `== 'True'` and the job goes back
-# to doing nothing on every push, silently, with all four assertions above
-# still green -- the same failure one step downstream.
-#
-# So: derive the values the step can WRITE, derive the values the later steps
-# COMPARE against, and insist the second set is contained in the first. Neither
-# side is named here, because naming either is how this check would come to
-# agree with a typo.
-python3 - "$EYML" <<'GATE' >"$WORK/gate.out"
-import re, sys
-src = open(sys.argv[1]).read()
-i = src.index("- name: Is the emulator behind its sources?")
-j = src.index("- uses:", i)
-written = set(re.findall(r'stale=([A-Za-z]+)', src[i:j]))
-compared = set(re.findall(r"steps\.stale\.outputs\.stale\s*==\s*'([^']*)'", src))
-print("WRITTEN " + " ".join(sorted(written)))
-print("COMPARED " + " ".join(sorted(compared)))
-print("NGATED %d" % len(re.findall(r"steps\.stale\.outputs\.stale", src[j:])))
-GATE
-w=$(sed -n 's/^WRITTEN //p' "$WORK/gate.out")
-c=$(sed -n 's/^COMPARED //p' "$WORK/gate.out")
-n=$(sed -n 's/^NGATED //p' "$WORK/gate.out")
-
-checks=$((checks + 1))
-if [ -z "$w" ]; then
-  failed=$((failed + 1))
-  echo "FAIL ci-emulator  the staleness step writes no stale=<value> at all; this check has nothing to compare against"
-fi
-checks=$((checks + 1))
-if [ "${n:-0}" -lt 1 ]; then
-  failed=$((failed + 1))
-  echo "FAIL ci-emulator  no later step in crossplay-emulator.yml is gated on steps.stale.outputs.stale; either the gating was removed (every push now rebuilds) or it was renamed and the rebuild never runs"
-fi
-for v in $c; do
-  checks=$((checks + 1))
-  case " $w " in
-    *" $v "*) : ;;
-    *)
-      failed=$((failed + 1))
-      echo "FAIL ci-emulator  crossplay-emulator.yml gates a step on stale == '$v', but the staleness step only ever writes: $w. That comparison is never true, so the step it guards never runs and the job still reports success"
-      ;;
-  esac
-done
-
 # -- the long jobs have a cap on being stuck ---------------------------------
 #
 # No job in any workflow here had timeout-minutes, so every one of them
@@ -581,9 +476,7 @@ done
 # while the thing that started it reads as still running, which is the same
 # display as a build that is merely slow.
 #
-# Only the two that cross-compile are asserted: they are the ones long enough
-# that "slow" and "stuck" look alike, and a blanket rule over every job would be
-# a number to maintain in six places for jobs that finish in one minute.
+# Check the device build job, which can legitimately run for many minutes.
 job_timeout() {  # <workflow.yml> <job name>
   # Read the JOB's own key, at the job's own indent. Walking the whole block
   # and matching any timeout-minutes at any depth was wrong in the one
@@ -612,16 +505,7 @@ for l in lines[i + 1:]:
 print('NONE')
 TMO
 }
-# crossplay-emulator.yml's rebuild job belongs here for exactly the reason the
-# other two do, and more so: it shallow-clones emsdk from GitHub, installs a
-# toolchain, runs pio and builds wasm. It was the job that best fit the argument
-# and the one job the first version of this left out.
-# crossplay-release.yml was the third entry here and is gone with the
-# workflow. The cap it asserted has no equivalent to keep: ship.sh runs in a
-# terminal on Mario's Mac, where a hung build is a cursor that stopped moving
-# rather than a runner quietly held for six hours with nobody looking.
-for pair in "$YML:build" \
-            "$HERE/../../.github/workflows/crossplay-emulator.yml:rebuild"; do
+for pair in "$YML:build"; do
   f="${pair%:*}"; j="${pair##*:}"
   checks=$((checks + 1))
   t="$(job_timeout "$f" "$j")"
@@ -740,7 +624,6 @@ for path in \
   platformio.ini \
   scripts_local/check.sh \
   host-tests/ci/run.sh \
-  site/wikipedia/plan.js \
   .github/workflows/crossplay-ci.yml \
   .github/workflows/crossplay-release.yml \
   docs/release-notes.md \

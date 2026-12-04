@@ -53,7 +53,7 @@ def reason_sentence(exc: BaseException) -> str:
 
 
 # The face the installer page builds a CJK deck from when its package carries
-# none (site/study/NotoSansCJK.otf). deploy.sh ships the same file into the
+# none (server/study-bridge/resources/NotoSansCJK.otf). deploy.sh ships the same file into the
 # image beside the tools, so the bridge and the page give a deck the same face.
 BUNDLED_CJK = None  # set by app startup
 

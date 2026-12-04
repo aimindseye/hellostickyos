@@ -15,7 +15,7 @@ BYTES_PER_IMAGE = 48062
 
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
-    starter = root / "site" / "wallpapers" / "starter"
+    starter = root / "assets_local" / "wallpapers" / "starter"
     core = root / "src" / "apps_local" / "wallpapers" / "WallpapersCore.cpp"
     header = root / "src" / "apps_local" / "wallpapers" / "WallpapersCore.h"
     failures = []
