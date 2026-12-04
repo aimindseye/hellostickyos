@@ -1,6 +1,6 @@
 # Releasing CrossNext for Sticky
 
-This is the inherited CrossNext release process. For HelloStickyOS firmware and SD resources, see [build and device testing](hellostickyos/build-and-test.md) and [SD card setup](hellostickyos/sd-card.md).
+This is the inherited CrossNext release process. For this repository, see [Publish a HelloStickyOS release](hellostickyos/publishing.md).
 
 How to cut a `loitq07/CrossNext-for-Sticky` release that devices can install
 over the air. Every step exists because skipping it already broke a release:
@@ -29,9 +29,9 @@ build:
 - After that build: **do not rebuild.** Test, package and publish that binary.
   Any later build (even with no code change) is a different ABI. If you must
   change code, go back to step 3.
-- Nothing else may rebuild and re-upload the assets. `release-sticky.yml` is
-  manual-only for this reason; it used to fire on tag pushes and overwrite the
-  tested assets with a CI build whose ABI had no modules.
+- Publish the tested build and its matching modules together. The old
+  tag-triggered workflow overwrote the tested assets with a CI build whose ABI
+  had no modules.
 
 ## Steps
 
