@@ -4,7 +4,7 @@ This guide targets the Seeed Studio reTerminal Sticky and the PlatformIO `sticky
 
 ## Build on macOS or Linux
 
-Clone this repository and initialize its submodules. The FreeInk SDK may already be vendored in the checkout. If you already build HelloStickyOS in a Python 3.14 environment, activate that environment and run the build command from your checkout.
+Clone this repository and initialize its submodules. The checkout includes the FreeInk SDK sources. If you already build HelloStickyOS in a Python 3.14 environment, activate that environment and run the build command from your checkout.
 
 ```sh
 git clone --recurse-submodules https://github.com/aimindseye/hellostickyos.git
@@ -16,6 +16,8 @@ python -m platformio run -e sticky
 ```
 
 PlatformIO writes `.pio/build/sticky/firmware.bin`. The first build downloads the pinned framework, toolchain, and libraries.
+
+The default target is `sticky`, so `python -m platformio run` also builds it. For a release build, run `python -m platformio run -e gh_release_sticky`. The release binary is `.pio/build/gh_release_sticky/firmware.bin`.
 
 ## Update an existing test device
 

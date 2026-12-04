@@ -59,14 +59,63 @@ A fresh start requires clearing saved state on the microSD and the Sticky’s in
 
 ### Clear microSD state
 
-1. Power off the Sticky, remove the microSD, and open it on your computer. On macOS, press **Command+Shift+.** in Finder to show hidden files.
+1. Power off the Sticky and remove the microSD. Open the card on your computer and show hidden files.
+   - **Windows 11** — In File Explorer, open **This PC** and select the card drive. Choose **View → Show → Hidden items**. Turn on **File name extensions** in the same menu so you can identify `parent.json.bak` and `parent.json.tmp`.
+   - **Windows 10** — In File Explorer, open the card drive. On the **View** tab, check **Hidden items** and **File name extensions**. See [Microsoft’s File Explorer guide](https://support.microsoft.com/en-us/windows/experience/fileexplorer/file-explorer-in-windows).
+   - **macOS** — Open the card in Finder and press **Command+Shift+.**.
 2. Move the `.crosspoint` folder from the card root to a backup folder on your computer, then confirm it is gone from the card. This clears reading history, recent books, saved pages, bookmarks, deck review history, and the PET save from the device. The device creates a fresh folder at startup.
 3. To restore the built-in parent defaults, move `parent.json`, `parent.json.bak`, and any `parent.json.tmp` off the card. Check `sd/config/`, `config/`, and `sd/sd/config/`, since the firmware checks all three locations and can load a backup.
 4. Keep the books, deck sources, Tutor lessons, dictionaries, fonts, and PET artwork on the card. Move `sd/voice_notes/` to your computer too if you want a fresh recording list. If you moved finished books to a separate folder on an older firmware build, put the books themselves back in `sd/books/` to see them in **Unopened**.
 
 ### Clear internal settings over USB
 
-Use the Python environment you already use to build or flash HelloStickyOS, with esptool 5 installed. Leave the SD card out, connect the Sticky over USB, and substitute its actual serial port. This command reads and checks the installed partition table before erasing the NVS settings partition. The installed firmware stays on the device.
+Leave the microSD card out and connect the Sticky with a USB data cable. Use the instructions for your computer. Both commands check the installed partition table before clearing the NVS settings partition. The installed firmware stays on the device.
+
+#### Windows (PowerShell)
+
+1. Open **Device Manager → Ports (COM & LPT)**. Unplug and reconnect the Sticky to identify which port appears for it, such as `COM5`. Close any serial monitor that is using that port. See [Espressif’s serial port guide](https://docs.espressif.com/projects/esptool/en/latest/esp32s3/esptool/basic-options.html#serial-port-port-p).
+2. Open **PowerShell** and use the Python environment you normally flash with. If esptool 5 is missing from that environment, run `python -m pip install "esptool>=5,<6"`.
+3. Paste the whole block into PowerShell and enter the Sticky’s COM port when prompted.
+
+```powershell
+$port = Read-Host "Enter the Sticky COM port (for example, COM5)"
+if ($port -notmatch '^COM[1-9][0-9]*$') {
+    throw "Enter a COM port such as COM5."
+}
+
+$partitionTable = [System.IO.Path]::GetTempFileName()
+try {
+    python -m esptool --chip esp32s3 --port $port read-flash 0x8000 0x1000 $partitionTable
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not read the partition table. Internal settings were not erased."
+    }
+
+    @'
+import struct
+import sys
+from pathlib import Path
+
+partition_table = Path(sys.argv[1]).read_bytes()
+expected = (0x50AA, 1, 2, 0x9000, 0x5000, b"nvs".ljust(16, b"\x00"), 0)
+if len(partition_table) != 0x1000 or struct.unpack_from("<HBBII16sI", partition_table) != expected:
+    raise SystemExit("Unexpected partition layout. Internal settings were not erased.")
+'@ | python - $partitionTable
+    if ($LASTEXITCODE -ne 0) {
+        throw "Partition verification failed. Internal settings were not erased."
+    }
+
+    python -m esptool --chip esp32s3 --port $port erase-region 0x9000 0x5000
+    if ($LASTEXITCODE -ne 0) {
+        throw "The settings erase did not complete. Check the esptool output before continuing."
+    }
+} finally {
+    Remove-Item -LiteralPath $partitionTable
+}
+```
+
+#### macOS or Linux (Terminal)
+
+Use the Python environment you normally flash with, with esptool 5 installed. Replace the example below with your Sticky’s serial port.
 
 ```sh
 port=/dev/cu.usbmodemYOURDEVICE

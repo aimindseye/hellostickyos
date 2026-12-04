@@ -20,7 +20,7 @@ The inherited `.gitmodules` file is not the SDK revision used by this export.
 - Git, Python 3.12 or newer, and PlatformIO Core; this delivery used Core 6.2.0.
 - The Python packages listed in `requirements.txt`.
 - SDL2 for the native desktop simulator on Linux/macOS. For the Windows browser
-  simulator, use [the Windows setup guide](../simulator-windows.md).
+  simulator, use [the Windows setup guide](https://github.com/aimindseye/hellostickyos/blob/v1.0.0/docs/simulator-windows.md).
 - A matching X4 Pro and a USB cable for physical testing or USB installation.
 
 In a fresh development environment, create a local Python environment and install
@@ -59,7 +59,7 @@ build lock and additional checks. Its inherited target list may include other
 boards; use the explicit commands above for this X4 Pro-only distribution.
 
 For the Windows browser simulator, run `Start-Simulator.cmd` after completing its
-[setup instructions](../simulator-windows.md#setup-from-a-source-export).
+[setup instructions](https://github.com/aimindseye/hellostickyos/blob/v1.0.0/docs/simulator-windows.md#setup-from-a-source-export).
 
 ## Verify a change
 
