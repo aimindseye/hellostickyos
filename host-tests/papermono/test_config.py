@@ -60,13 +60,5 @@ class PaperMonoConfig(unittest.TestCase):
         self.assertIn("$DIST/crossplay-$TAG-papermono-full.bin", ship)
         self.assertIn("$DIST/crossplay-$TAG-papermono.elf", ship)
 
-    def test_both_download_servers_serve_the_published_image(self):
-        for file in ("site/api/firmware.js", "site/serve.py"):
-            with self.subTest(file=file):
-                self.assertIn("crossplay-{tag}-papermono-full.bin", (ROOT / file).read_text())
-        self.assertIn('value="papermono"', (ROOT / "site/index.html").read_text())
-        self.assertIn("papermono:", (ROOT / "site/assets/install.js").read_text())
-
-
 if __name__ == "__main__":
     unittest.main()

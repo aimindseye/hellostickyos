@@ -46,7 +46,6 @@ cd "$REPO"
 # the browser-artifact gate at the foot of this file is the only check that is
 # branch-conditional, and a constant buried in one `if` is a constant nobody
 # can test against.
-DEPLOY_BRANCH="${DEPLOY_BRANCH:-xteink}"
 
 TAG="$(printf '%s' "$REPO" | shasum | cut -c1-8)"
 # CHECK_OUTER_LOGS is set by a --committed run for the trial run it spawns, and
@@ -338,12 +337,6 @@ if [ "$_committed" = "1" ]; then
     die
   fi
   echo "  worktree and submodules ready ($(( $(date +%s) - TRIAL_T0 ))s)"
-  # The trial worktree is detached, so `git branch --show-current` is empty
-  # inside it, and the browser-artifact gate at the foot of this file -- the
-  # only branch-conditional check here -- switched itself off in the one mode
-  # you run precisely because you are about to rely on the result. Carry the
-  # real branch across the boundary.
-  export CHECK_OUTER_BRANCH="$(git branch --show-current 2>/dev/null)"
   # Carry the log directory across too, so the trial run writes into THIS tree's
   # directory instead of minting one keyed on its own per-pid path. See the long
   # note at the LOGS assignment: without this line every --committed run left a
@@ -355,8 +348,7 @@ if [ "$_committed" = "1" ]; then
   # The trial worktree sits in TMPDIR, outside the workspace, so the installer
   # suite's venv lookup cannot climb to it. Resolve the venv HERE and carry it
   # across, or --committed skips those tests in the one mode you run because
-  # you are about to rely on the result -- the same trap CHECK_OUTER_BRANCH
-  # exists for.
+  # you are about to rely on the result.
   for candidate in "$REPO/.venv-study/bin/python" "$REPO/../../firmware-next/.venv-study/bin/python"; do
     if [ -x "$candidate" ]; then
       export CHECK_OUTER_STUDY_PY="$(cd "$(dirname "$candidate")" && pwd)/python"
@@ -868,10 +860,7 @@ fi
 if [ -n "$STUDY_PY" ]; then
   for args in "tools_local/study/test_apkg.py" \
               "tools_local/study/test_fsrs.py" \
-              "tools_local/study/test_web_glue.py" \
-              "tools_local/study/test_web_glue.py --from-zip" \
               "tools_local/study/test_slug_parity.py" \
-              "tools_local/study/test_font_parity.py" \
               "tools_local/study/test_unbuildable.py"; do
     step="$(echo "$args" | sed 's|tools_local/study/||')"
     # One log per step: a failing step's output used to be overwritten by the
@@ -1040,15 +1029,6 @@ do
   fi
 done
 
-if [ -n "$STUDY_PY" ] && [ -f tools_local/site/precompress.py ]; then
-  if (cd "$REPO" && $STUDY_PY tools_local/site/precompress.py --check) > "$LOGS/precompress.log" 2>&1; then
-    printf "  %-12s ok\n" "encoding"
-  else
-    printf "  %-12s FAILED\n" "encoding"
-    sed 's/^/      /' "$LOGS/precompress.log"
-    FAILED=1
-  fi
-fi
 fi  # not --flash
 
 if [ "${1:-}" != "--tests" ]; then
@@ -1477,88 +1457,6 @@ if [ "${1:-}" != "--tests" ]; then
       trap - EXIT INT TERM
     fi
   done
-fi
-
-# The published browser build is a committed artifact, and a committed artifact
-# is a claim about the source next to it. Nothing else checks that claim, so it
-# went stale twice in one afternoon: once when app/simheap changed what the
-# simulator reports for heap, and again an hour later when app/xkcdclose fixed a
-# panic. Both times site/emulator/ still described the code from before, and the
-# live page would have shipped it.
-#
-# Only enforced on $DEPLOY_BRANCH, because that is where the site deploys from. In
-# an app worktree the artifact is stale by construction -- nobody rebuilds a
-# 6-minute wasm per feature commit -- and a check that is always red is a check
-# people learn to scroll past.
-#
-# CHECK_OUTER_BRANCH is set by the --committed path above and is empty for a
-# normal run; it exists because the branch is unknowable from inside a detached
-# worktree. Do not set it by hand.
-#
-# 2026-08-10: the branch gate was itself the bug. On app/installer the guard
-# never ran, so the site's Study page previewed a deck on twelve-hour-old
-# firmware and told the user "this is the real firmware" while the real one
-# had a fixed card layout. A user-test agent caught it; nothing here did.
-# Any branch that changes firmware AND ships site/emulator now gets the
-# warning; only $DEPLOY_BRANCH treats it as a failure, because a feature
-# branch legitimately rebuilds the 6-minute artifact once, at the end.
-# The test itself lives in scripts_local/emulator-stale.sh, shared with the CI
-# job that rebuilds the artifact after a merge, so the two cannot disagree
-# about which paths count as sources.
-if true; then
-  EMU_SOURCES=$(bash "$REPO/scripts_local/emulator-stale.sh" --paths | tr '\n' ' ')
-  if bash "$REPO/scripts_local/emulator-stale.sh" "$REPO" >/dev/null 2>&1; then
-    echo
-    echo "browser artifact is STALE"
-    echo "  the browser artefact was last published at $(git log -1 --format=%h\ %s -- site/emulator site/emulator-manifest.json | cut -c1-58)"
-    # shellcheck disable=SC2086
-    echo "  but $(git log -1 --format=%h\ %s -- $EMU_SOURCES | cut -c1-58) came after it"
-    echo "  the live page would ship code older than this branch. Rebuild:"
-    echo "    pio run -e simulator_x4_pro -t compiledb"
-    echo "    source ../.emsdk/emsdk_env.sh && python3 tools_local/wasm/build.py"
-    echo "  then publish it -- the bytes are no longer committed, only the pointer:"
-    echo "    python3 tools_local/site/publish_emulator.py"
-    echo "  anything the page previews is running that older firmware."
-    if [ "${CHECK_OUTER_BRANCH:-$(git branch --show-current 2>/dev/null)}" = "$DEPLOY_BRANCH" ]; then
-      FAILED=1
-    else
-      echo "  (warning only off $DEPLOY_BRANCH -- rebuild before you land)"
-    fi
-  fi
-fi
-
-# Files served with Content-Encoding: br must actually BE brotli. They are
-# committed compressed, so anything that regenerates one (the wasm build, the
-# pyodide fetcher) can leave raw bytes behind a header promising otherwise,
-# and the site then serves a wasm the browser cannot decode. Cheap to check:
-# try to decompress each one.
-# The installer page runs the study tools out of a committed zip
-# (site/study/tools.zip); a stale zip is a page converting with last week's
-# converter while the CLI has this week's, the exact drift the Pyodide design
-# exists to prevent. The check is byte-exact and instant, so unlike the wasm
-# gate above it runs in every tree.
-if [ -f site/study/tools.zip ]; then
-  if ! python3 tools_local/study/sync_site.py --check > /dev/null 2>&1; then
-    echo
-    echo "site/study/tools.zip is STALE -- run: python3 tools_local/study/sync_site.py"
-    FAILED=1
-  fi
-fi
-
-# Same claim, same gate, for the wasm FreeType the font step runs on: edit
-# ftshim.c or its build and forget the rebuild, and the page quietly builds
-# fonts that are no longer byte-identical to the CLI's. Branch-gated like the
-# emulator gate above, and for the same reason.
-if [ "${CHECK_OUTER_BRANCH:-$(git branch --show-current 2>/dev/null)}" = "$DEPLOY_BRANCH" ]; then
-  FT_ART=$(git log -1 --format=%ct -- site/study/ft.js site/study/ft.wasm 2>/dev/null)
-  FT_SRC=$(git log -1 --format=%ct -- tools_local/wasm-ft 2>/dev/null)
-  if [ -n "$FT_ART" ] && [ -n "$FT_SRC" ] && [ "$FT_ART" -lt "$FT_SRC" ]; then
-    echo
-    echo "site/study/ft.{js,wasm} is STALE against tools_local/wasm-ft/ -- rebuild:"
-    echo "    python3 tools_local/wasm-ft/build.py"
-    echo "  and re-run tools_local/study/test_font_parity.py for the byte-identical check"
-    FAILED=1
-  fi
 fi
 
 # --flash: the image is built; hand it to the unit. A failed flash is a

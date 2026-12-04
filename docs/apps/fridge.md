@@ -544,7 +544,7 @@ edits is measured rather than a copy of the one it used to send.
 
 ## The image
 
-480x800, made by `site/wallpapers/convert.js` -- already shared with the
+480x800, made by `src/network/html/js/wallconvert.js` -- already shared with the
 firmware's own upload page through a symlink at
 `src/network/html/js/wallconvert.js`. No new format.
 

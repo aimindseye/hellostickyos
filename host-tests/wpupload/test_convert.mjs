@@ -1,5 +1,5 @@
 // Host tests for the browser wallpaper converter's pure half. No browser: the
-// DOM-free functions in site/wallpapers/convert.js are exactly the ones a test
+// DOM-free functions in src/network/html/js/wallconvert.js are exactly the ones a test
 // can pin, and they are where a wrong BMP byte or a rejected image would come
 // from. The canvas fitting is verified in the browser instead.
 
@@ -11,7 +11,7 @@ import {
   dither,
   encodeBmp1bit,
   pixelsToBmp,
-} from "../../site/wallpapers/convert.js";
+} from "../../src/network/html/js/wallconvert.js";
 
 let run = 0;
 let failed = 0;

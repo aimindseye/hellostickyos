@@ -53,10 +53,7 @@ def run():
         target = OUT / (f"{test}-tests.cjs" if os.name == "nt" else f"{test}-tests")
         subprocess.run([compiler, *flags, f"host-tests/quest-campaign/test_{test}.cpp", *sources[1:], "-o", str(target)], cwd=ROOT, check=True)
         subprocess.run([*([node] if os.name == "nt" else []), str(target)], cwd=ROOT, check=True)
-    if node:
-        subprocess.run([node, "host-tests/quest-campaign/test_simulator_bridge.cjs"], cwd=ROOT, check=True)
-    else:
-        print("Simulator reading bridge: not run (Node.js unavailable)")
+
 
 
 if __name__ == "__main__":

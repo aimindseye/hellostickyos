@@ -2,7 +2,7 @@
 """Build wallpapers.dat: the built-in set as ONE GitHub release asset.
 
   tools_local/wallpapers/build_pack.py [out.dat]
-    default: site/wallpapers/starter/wallpapers.dat
+    default: assets_local/wallpapers/starter/wallpapers.dat
 
 There is no format. Every device wallpaper is exactly 48062 bytes (480x800,
 1-bit, uncompressed, 62-byte header), so the pack is a bare concatenation:
@@ -22,7 +22,7 @@ BYTES_PER_IMAGE = 48062
 
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
-    starter = root / "site" / "wallpapers" / "starter"
+    starter = root / "assets_local" / "wallpapers" / "starter"
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else starter / "wallpapers.dat"
 
     files = sorted(starter.glob("*.bmp"))

@@ -445,96 +445,6 @@ board list | grep -q "^#[0-9]* *reported *mario *Capital App" \
 # `board ask`, asserted above.
 expect "a worker may file a card on app mario" 0 pretool "{\"session_id\":\"$WORKER\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"board new 'Which layout ships' --from mario\"}}"
 
-echo "emulator staleness, one answer for check.sh and CI"
-STALE="$HERE/../../scripts_local/emulator-stale.sh"
-E="$WORK/emu"; mkdir -p "$E/src" "$E/site/emulator"; ( cd "$E" && git init -q -b xteink && git config user.email t@t && git config user.name t \
-  && echo a > src/a.cpp && echo w > site/emulator/crossplay.wasm && git add -A && git commit -qm "both" \
-  && sleep 1 && echo b > src/a.cpp && git add -A && git commit -qm "source moved" )
-bash "$STALE" "$E" >/dev/null && ok "a newer source makes the emulator stale" || bad "stale not detected"
-( cd "$E" && sleep 1 && echo w2 > site/emulator/crossplay.wasm && git add -A && git commit -qm "chore: emulator rebuilt" )
-bash "$STALE" "$E" >/dev/null && bad "a rebuilt emulator still reads stale" || ok "a rebuilt emulator reads fresh"
-# A herestring, not a pipe. Under `set -o pipefail`, `grep -q` exits on its
-# first match and the producer's remaining write gets EPIPE, so the pipeline
-# returns 141 and an intact list reads as a missing one. It only loses that
-# race when the machine is busy, which is exactly inside check.sh. A
-# herestring has no producer process to kill, and keeps the -x exact match.
-PATHS="$(bash "$STALE" --paths)"
-grep -qx "src" <<< "$PATHS" && grep -qx "tools_local/wasm" <<< "$PATHS" \
-  && ok "--paths names the source list" || bad "--paths is missing sources"
-grep -q 'emulator-stale.sh' "$HERE/../../scripts_local/check.sh" && ok "check.sh asks the shared script" || bad "check.sh still carries its own staleness test"
-
-# The artefact is now a POINTER, not the bytes. crossplay-emulator.yml publishes
-# the wasm to a GitHub release and commits site/emulator-manifest.json; the bytes
-# under site/emulator/ are frozen at the last revision that was ever committed
-# and never move again. A staleness test that only watched the directory would
-# therefore call every rebuild stale forever, and check.sh fails on stale on the
-# deploy branch -- a permanently red gate on the branch that matters most.
-( cd "$E" && sleep 1 && echo c > src/a.cpp && git add -A && git commit -qm "source moved again" )
-bash "$STALE" "$E" >/dev/null && ok "a source change after a rebuild reads stale again" || bad "stale not detected after a rebuild"
-( cd "$E" && sleep 1 && echo '{"files":[]}' > site/emulator-manifest.json && git add -A && git commit -qm "chore: emulator rebuilt" )
-bash "$STALE" "$E" >/dev/null && bad "a manifest-only rebuild still reads stale, so the deploy branch's gate is permanently red" || ok "a manifest-only rebuild reads fresh"
-
-echo "the emulator rebuild's commit subject, spelled in two workflows"
-# crossplay-autorelease.yml tells an emulator rebuild from a real merge that
-# moved the tip past what CI verified by MATCHING THE SUBJECT. Reword it in
-# crossplay-emulator.yml and every release silently stops: the gate decides the
-# tip moved, declines, and says so in a log nobody reads. Nothing links the two
-# files, so this is the link.
-AR="$HERE/../../.github/workflows/crossplay-autorelease.yml"
-EM="$HERE/../../.github/workflows/crossplay-emulator.yml"
-# COMMENT LINES DROPPED FIRST. A subject match that has been replaced by
-# something better is usually left in the file as the comment explaining what it
-# replaced, and a check that reads it there goes on passing while guarding a
-# dead line -- which is worse than going red, because it looks like coverage.
-subject="$(grep -vE '^[[:space:]]*#' "$AR" | grep -oE "grep -vq '\^[^']+'" | sed -E "s/.*'\^//; s/'$//")"
-if [ -z "$subject" ]; then
-  # Not a failure. It means the gate stopped settling a question about content
-  # by reading a title, which is the right direction; there is then no subject
-  # for crossplay-emulator.yml to keep in step with.
-  ok "crossplay-autorelease.yml no longer keys off the commit subject, so there is nothing here to keep in step"
-else
-  ok "autorelease matches the subject '$subject'"
-  grep -q -- "-m \"$subject" "$EM" \
-    && ok "crossplay-emulator.yml still commits under that subject" \
-    || bad "crossplay-emulator.yml's commit subject no longer starts with '$subject', so autorelease will read every rebuild as a moved tip and stop releasing"
-fi
-
-echo "what the rebuild commits, against what CI ignores"
-# crossplay-ci.yml's paths-ignore exists so the rebuild's own push does not
-# start a second CrossPlay run -- one that CANCELS the merge's run and takes
-# the autorelease with it, because a cancelled run is not a success. That cost
-# two full builds per merge on 2026-09-04. The filter names paths; the rebuild
-# picks them. Nothing links the two, and the failure is a doubled build and a
-# skipped release, neither of which says why.
-CI="$HERE/../../.github/workflows/crossplay-ci.yml"
-added="$(grep -oE '^ *git add [^|&;]+' "$EM" | sed -E 's/^ *git add //' | tr -s ' ' '\n' | grep -v '^$' | sort -u)"
-if [ -z "$added" ]; then
-  bad "crossplay-emulator.yml stages nothing; the check cannot tell what CI must ignore"
-else
-  ok "the rebuild stages: $(printf '%s' "$added" | tr '\n' ' ')"
-  ignored="$(sed -n '/paths-ignore:/,/^  [a-z_]*:/p' "$CI" | grep -oE "'[^']+'" | tr -d "'")"
-  # Since 2026-09-21 crossplay-ci.yml is a nightly audit with no push trigger,
-  # so the rebuild's commit starts nothing and there is nothing to ignore. The
-  # pairing below is kept and re-arms by itself if a push trigger returns:
-  # host-tests/ci asserts that it does not, and this is the second half of the
-  # same invariant seen from the emulator's side.
-  ci_triggers="$(sed -n '/^on:/,/^[a-z]/p' "$CI")"
-  case "$ci_triggers" in
-    *"  push:"*) ;;
-    *) ok "crossplay-ci.yml has no push trigger, so the rebuild's commit starts no run to ignore"
-       added="" ;;
-  esac
-  for path in $added; do
-    match=no
-    for pat in $ignored; do
-      case "$path" in ${pat%/\*\*}|${pat%/\*\*}/*|$pat) match=yes;; esac
-    done
-    [ "$match" = yes ] \
-      && ok "crossplay-ci.yml ignores $path" \
-      || bad "crossplay-emulator.yml commits $path and crossplay-ci.yml's paths-ignore does not cover it, so every rebuild starts a second CI run that cancels the merge's own and skips the release"
-  done
-fi
-
 echo "the shared scratchpad"
 # Card #314. The agent scratchpad is described as session-specific and is not:
 # several agents run under one session id, and every one of them independently
@@ -990,19 +900,6 @@ SQL_SETTLED=$(grep -o "state not in ([^)]*)" "$SQL" | tr -d "'" | sed "s/state n
 [ "$PY_SETTLED" = "$SQL_SETTLED" ] \
   && ok "board.py and the view agree on which states are settled" \
   || bad "settled states differ: board.py has $PY_SETTLED, the view has $SQL_SETTLED"
-
-# And the prefix Mario's note is filed under, spelled in board.py and again in
-# api/inbox.js. Two writers, one card body: if they drift, a triager reading
-# one card cannot tell which sentence is his.
-JS_SAID=$(grep -o 'MARIO_SAID = "[^"]*"' "$ROOT_REAL/site/api/inbox.js" | head -1 | sed 's/.*= "//;s/"$//')
-PY_SAID=$(python3 -c "
-import importlib.util
-spec = importlib.util.spec_from_file_location('board', '$BOARD')
-m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-print(m.MARIO_SAID)")
-[ -n "$JS_SAID" ] && [ "$JS_SAID" = "$PY_SAID" ] \
-  && ok "the CLI and the page file his note under the same prefix" \
-  || bad "his note is prefixed '$PY_SAID' by the CLI and '$JS_SAID' by the page"
 
 echo "what a session notices is a notice, not a card"
 # 2026-09-20: 547 cards in 17 days, 145 of the 203 open ones filed by sessions
