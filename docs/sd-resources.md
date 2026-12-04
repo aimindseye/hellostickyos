@@ -1,5 +1,7 @@
 # MicroSD resource package
 
+For HelloStickyOS, use the [SD card setup guide](hellostickyos/sd-card.md). The Reading Adventure formats below are inherited references. The [v1.0.0 source snapshot](https://github.com/aimindseye/hellostickyos/tree/v1.0.0/assets_local/quest) contains the original artwork.
+
 Install the firmware for your device, then extract `CrossNext-Resources.zip` and
 copy its **contents** to the root of the microSD card. Replace the bundled resource folders; keep books and saves.
 This package does not contain or replace an `images` folder.
@@ -114,7 +116,7 @@ python tools_local/build_resources.py
 ```
 
 This builds a fresh staging tree and publishes `resources/` and
-`dist/CrossNext-Resources.zip`. Rebuilding does not retain removed inputs.
+`dist/CrossNext-Resources.zip` with PET and Intercept artwork. Rebuilding does not retain removed inputs.
 The generator replaces only its unmodified previous output; preserve manually
 edited or additional files elsewhere before rebuilding.
 The ZIP contains the staging tree's contents, not its parent directory. The default

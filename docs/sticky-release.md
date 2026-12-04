@@ -1,5 +1,7 @@
 # Releasing CrossNext for Sticky
 
+This is the inherited CrossNext release process. For HelloStickyOS firmware and SD resources, see [build and device testing](hellostickyos/build-and-test.md) and [SD card setup](hellostickyos/sd-card.md).
+
 How to cut a `loitq07/CrossNext-for-Sticky` release that devices can install
 over the air. Every step exists because skipping it already broke a release:
 v1.4.12 first shipped (2026-11-17) with a What's New screen that stranded the
@@ -77,8 +79,8 @@ build:
 7. **Package** (workspace root): `python package_clean_release.py` -- copies the
    current `.pio` build, no rebuild. Confirm `output/release/SHA256SUMS.txt`
    shows the sha256 of the binary you tested. It also produces
-   `CrossNext-Sticky-Resources.zip` (microSD `apps/` artwork for PET, Reading
-   Quest and The Intercept, plus the reader fonts) with
+   `CrossNext-Sticky-Resources.zip` (microSD `apps/` artwork for PET and The
+   Intercept, plus the reader fonts) with
    `tools_local/sticky_sd_resources.py`. That pack does not depend on the
    firmware build: it is cut from upstream CrossNext's resources, pinned by
    version and sha256 in the script. When you move the pin to a newer upstream,
@@ -86,7 +88,7 @@ build:
    refuses a mismatched pack.
 
    The same content also installs over Wi-Fi from the App Store (Resources
-   tab: PET / Reading Quest / The Intercept resources). Its files are
+   tab: PET / The Intercept resources). Its files are
    flat assets of the `resources-<upstream version>` release, a prerelease
    without `firmware-sticky.bin`, so OTA never picks it. The firmware pins each
    file's path, size and SHA-256 in `src/apps_local/appstore/ResourcePacks.generated.h`.

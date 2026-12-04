@@ -20,6 +20,14 @@ The preferred layout is a single `sd/` directory. For books, decks, Tutor, vocab
 
 The PET pack must include `graphics.bin`, `home.bin`, `habitat.bin`, `breathing.bin`, `farewell.bin`, and `collection.bin`. Copy the entire pack. Restart the device after adding or moving content so the path scan runs again.
 
+To prepare a fresh card from this repository, run the following command on your computer. It assembles the ZIP from a checksum-verified upstream release.
+
+```sh
+python3 tools_local/sticky_sd_resources.py dist/HelloStickyOS-Resources.zip
+```
+
+Copy `apps/pet-v2/` from the ZIP to `sd/apps/pet-v2/` on the card. If you use its reader fonts, copy the selected font folders into `/fonts/` at the card root.
+
 ## Example parent file
 
 Copy [parent.example.json](parent.example.json) to `sd/config/parent.json` if starting a new card. On an existing card, edit the relevant keys in the current file so you keep its settings. Choose your own timezone from the options supported by the firmware. `America/New_York` is used as an example. The Clock screen shows the active timezone after restart.

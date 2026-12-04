@@ -30,7 +30,7 @@ def source_digest():
     digest = hashlib.sha256()
     digest.update(("showcase-day:" + dt.date.today().isoformat()).encode("ascii"))
     roots = ("src", "lib", "sim-stubs", "freeink-sdk/libs", "tools_local/wasm", "tools_local/pet", "tools_local/intercept", "tools_local/quest", "tools_local/wordle", "assets_local/wordle", "scripts",
-             "assets_local/reader-fonts/sd-card/fonts", "assets_local/sd-resources", "assets_local/quest", "assets_local/pet", "assets_local/intercept", "REDISEÑOS/PET/assets",
+             "assets_local/reader-fonts/sd-card/fonts", "assets_local/sd-resources", "assets_local/pet", "assets_local/intercept", "REDISEÑOS/PET/assets",
              "assets_local/language-fonts", "assets_local/language-keyboards", "assets_local/wordle-languages", "assets_local/simulator/showcase-books", "assets_local/simulator/showcase-progress",
              ".pio/libdeps/simulator_x4_pro")
     files = [REPO / "platformio.ini", REPO / "platformio.sim.ini", REPO / "tools_local/build_app_resources.py",
