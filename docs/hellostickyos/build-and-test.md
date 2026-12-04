@@ -19,6 +19,12 @@ PlatformIO writes `.pio/build/sticky/firmware.bin`. The first build downloads th
 
 The default target is `sticky`, so `python -m platformio run` also builds it. For a release build, run `python -m platformio run -e gh_release_sticky`. The release binary is `.pio/build/gh_release_sticky/firmware.bin`.
 
+## Pull request checks
+
+The **HelloStickyOS CI / Build Sticky firmware** check runs on pull requests to `main`. It checks the documentation and bundled wallpapers, then builds both firmware targets on Linux. You can run the same firmware build locally with `python -m platformio run -e sticky -e gh_release_sticky`.
+
+Run the workflow manually from the **HelloStickyOS CI** entry in the repository's **Actions** tab.
+
 ## Update an existing test device
 
 Use the verified serial port and an existing Sticky installation with the matching partition layout. After the build succeeds, flash the application image at offset `0x10000`. The port below is an example. Replace it with the device shown on your computer.
