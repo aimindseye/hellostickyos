@@ -56,7 +56,7 @@ The local CrossNext source adds or adapts these flows:
 
 Details live in [Flashcards](apps/flashcards-ui.md), [Words](apps/words.md),
 [Pomodoro](pomodoro.md), [Library performance](library-performance.md),
-[render audit](render-performance.md), [interface layouts](interface-layouts.md), and [the showcase guide](simulator-showcase.md).
+[render audit](render-performance.md), [interface layouts](interface-layouts.md), and [the showcase guide](https://github.com/aimindseye/hellostickyos/blob/v1.0.0/docs/simulator-showcase.md).
 These describe the current source tree; the clean export does not preserve the
 upstream Git history. Hardware performance and power must be measured on each
 supported device before publishing a release. Keep all original licence notices.

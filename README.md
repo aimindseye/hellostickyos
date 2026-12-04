@@ -2,7 +2,7 @@
 
 HelloStickyOS is a reading, study, and play firmware for the Seeed Studio reTerminal Sticky. It gives a sixth grader six places to go from Home without an open web browser or social feed. A parent can set daily study goals and quiet hours from a PIN-protected setup screen.
 
-**Status** · Alpha firmware for the Seeed Studio reTerminal Sticky. See the [release notes](docs/hellostickyos/release-notes.md) for this update.
+Download [HelloStickyOS v1.0.0](https://github.com/aimindseye/hellostickyos/releases/tag/v1.0.0) for the Seeed Studio reTerminal Sticky.
 
 | From Home | What you can do |
 | --- | --- |
@@ -26,7 +26,7 @@ HelloStickyOS is a reading, study, and play firmware for the Seeed Studio reTerm
 
 HelloStickyOS features live primarily in `src/hellosticky/`. The launcher, Reader, study apps, PET Room, and shelf also use shared application code in `src/`. The vendored SDK, shared libraries, and build tools are in `freeink-sdk/`, `lib/`, `scripts/`, and `scripts_local/`.
 
-Inherited CrossNext, CrossPlay, and CrossPoint documentation is available under [docs](docs/README.md) as engineering reference. Use the guides above for this device and firmware.
+The [documentation index](docs/README.md) links to the HelloStickyOS guides and the inherited engineering reference.
 
 ## License
 

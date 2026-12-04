@@ -1,32 +1,22 @@
 # Security
 
-CrossNext is e-reader firmware for Xteink X4 Pro, based on CrossPlay,
-CrossPoint Reader and the FreeInk SDK.
+This policy covers HelloStickyOS firmware for the Seeed Studio reTerminal Sticky.
 
 ## Reporting a vulnerability
 
-Use this repository's [Security page](https://github.com/manuelx900/CrossNext/security)
-and private vulnerability reporting when that option is enabled. Do not post
-credentials, private reading data or a working exploit in a public issue.
-Non-sensitive crashes and reproducible defects can be reported through
-[GitHub Issues](https://github.com/manuelx900/CrossNext/issues).
+Use private vulnerability reporting on the [HelloStickyOS Security page](https://github.com/aimindseye/hellostickyos/security) when available. If the option is unavailable, use [HelloStickyOS Issues](https://github.com/aimindseye/hellostickyos/issues) to ask for a private reporting channel. Leave vulnerability details, credentials, and private reading data out of the public issue. Report ordinary bugs in Issues.
 
 Include the firmware version, device model and reproduction steps. Remove
 Wi-Fi details, tokens, personal documents and device identifiers from logs or
 screenshots before sharing them. Use a small synthetic test file where possible.
 
-## Scope and limitations
+## Scope
 
 - EPUBs, microSD files, fonts, images, saved games and network responses are
   external inputs. Malformed data that causes memory corruption or exposes
   private information is relevant to a report.
-- The local web server should be used only on a trusted network. Developer Mode
-  and physical firmware installation require control of the device.
-- This project does not claim verified boot, a security certification, a bug
-  bounty or a guaranteed response time.
-- Source code for optional inherited services may remain in the repository;
-  its presence does not mean CrossNext operates a public service or stores
-  credentials for that service.
+- Reports can cover on-device parental controls, Wi-Fi and clock sync, and
+  data stored on the device or microSD card.
 
 If a defect also reproduces on an unmodified upstream project, include that
 information so the fix can be coordinated with its maintainers. Original
