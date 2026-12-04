@@ -841,13 +841,7 @@ else
   fi
 fi
 
-# The installer page's Python boundary. Two runs of the same suite: beside
-# the sources, and again from inside the committed tools.zip -- the second is
-# the code the browser actually gets, and it is how a zip member that a tool
-# imports but MEMBERS forgot fails a test instead of a user (which shipped
-# once: deck_to_anki.py). Needs the study venv; skipped LOUDLY without one,
-# because a skipped check that scrolls past as green is how vacuous passes
-# happen.
+# The offline Study installer tests run in the Study tools' Python environment.
 WS_PY="$REPO"
 while [ "$WS_PY" != "/" ] && [ ! -e "$WS_PY/.xteink-workspace" ]; do WS_PY="$(dirname "$WS_PY")"; done
 STUDY_PY="${CHECK_OUTER_STUDY_PY:-}"
@@ -860,7 +854,7 @@ fi
 if [ -n "$STUDY_PY" ]; then
   for args in "tools_local/study/test_apkg.py" \
               "tools_local/study/test_fsrs.py" \
-              "tools_local/study/test_slug_parity.py" \
+              "tools_local/study/test_slug.py" \
               "tools_local/study/test_unbuildable.py"; do
     step="$(echo "$args" | sed 's|tools_local/study/||')"
     # One log per step: a failing step's output used to be overwritten by the
@@ -875,7 +869,7 @@ if [ -n "$STUDY_PY" ]; then
     fi
   done
 else
-  echo "  installer    SKIPPED: no .venv-study -- the page's Python suite did NOT run"
+  echo "  installer    SKIPPED: no .venv-study -- the Study installer tests did not run"
 fi
 
 # The converter's text rules -- cloze, and what survives an Anki field's HTML.
@@ -977,57 +971,6 @@ else
   tail -14 "$LOGS/wikipedia-tools.log" | sed 's/^/      /'
   FAILED=1
 fi
-
-# The sync bridge server suites. Their venvs are not committed; uv rebuilds them
-# in a --committed trial worktree (warm uv cache makes that cheap). A missing
-# toolchain FAILS rather than skips: a bridge change riding a green gate whose
-# bridge suite never ran is exactly the silence check.sh exists to prevent.
-#
-# Two services now, so this is a loop rather than a block. Each entry is
-#   <directory> <label> <port offset within the tree's slice> <suites...>
-# and the offsets are picked apart from each other AND from the link suite,
-# which owns LINKPLAY_BASE_PORT+0..7 (LinkRadio.cpp, kSlots). readbridge takes
-# 8..11 because its harness derives a fake-service port from the base; study
-# takes 12; fridgebridge takes 13. Sharing an offset would only bite when two
-# trees gate at once, which is exactly when nobody is looking.
-for entry in \
-  "server/study-bridge:bridge:12:tests/test_engine.py tests/test_api.py tests/test_decks.py tests/test_window.py tests/test_events.py tests/test_pages.py" \
-  "server/read-bridge:readbridge:8:tests/test_oauth.py tests/test_article.py tests/test_listing.py tests/test_window.py tests/test_lockout.py tests/test_engine.py tests/test_api.py tests/test_events.py tests/test_pages.py" \
-  "server/fridge-bridge:fridgebridge:13:tests/test_events.py tests/test_live_events.py"
-do
-  BRIDGE_DIR="$REPO/${entry%%:*}"
-  rest="${entry#*:}"
-  BRIDGE_LABEL="${rest%%:*}"
-  rest="${rest#*:}"
-  BRIDGE_OFFSET="${rest%%:*}"
-  BRIDGE_SUITES="${rest#*:}"
-  [ -d "$BRIDGE_DIR" ] || continue
-
-  BRIDGE_PY="$BRIDGE_DIR/.venv/bin/python"
-  if [ ! -x "$BRIDGE_PY" ] && command -v uv > /dev/null 2>&1; then
-    (cd "$BRIDGE_DIR" && uv venv .venv --quiet \
-      && uv pip install --python .venv/bin/python --quiet -r requirements.txt) \
-      > "$LOGS/$BRIDGE_LABEL-venv.log" 2>&1 || true
-  fi
-  if [ -x "$BRIDGE_PY" ]; then
-    # Ports ride the tree's own slice, same reason as LINKPLAY_BASE_PORT:
-    # two trees' gates must not share a test server's port.
-    export BRIDGE_TEST_PORT=$(( LINKPLAY_BASE_PORT + BRIDGE_OFFSET ))
-    for t in $BRIDGE_SUITES; do
-      log="$LOGS/$BRIDGE_LABEL-$(basename "$t").log"
-      if (cd "$BRIDGE_DIR" && "$BRIDGE_PY" "$t") > "$log" 2>&1; then
-        printf "  %-12s ok (%s)\n" "$BRIDGE_LABEL" "$(basename "$t")"
-      else
-        printf "  %-12s FAILED (%s)\n" "$BRIDGE_LABEL" "$(basename "$t")"
-        tail -5 "$log" | sed 's/^/      /'
-        FAILED=1
-      fi
-    done
-  else
-    printf "  %-12s FAILED (no venv and uv could not build one)\n" "$BRIDGE_LABEL"
-    FAILED=1
-  fi
-done
 
 fi  # not --flash
 

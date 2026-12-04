@@ -44,9 +44,6 @@ class PaperMonoConfig(unittest.TestCase):
                       option("env:papermono", "build_flags").split())
 
     def test_release_is_built_and_stack_checked_before_publication(self):
-        ci = (ROOT / ".github/workflows/crossplay-ci.yml").read_text()
-        self.assertRegex(ci, r"pio run[^\n]*-e gh_release_papermono(?: |$)")
-        self.assertIn("--build-dir .pio/build/gh_release_papermono", ci)
         # Since #232 the release is not built on GitHub: the gate builds the
         # release envs and keeps their images, and ship.sh packages exactly
         # those. So the gate must build this env, keep it, and ship.sh must
