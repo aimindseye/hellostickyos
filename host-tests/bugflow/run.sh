@@ -16,7 +16,6 @@ BOARD="$HERE/../../tools_local/board/board.py"
 # The repository this suite lives in, as opposed to $ROOT, the throwaway
 # workspace it builds. Two checks below compare a literal in board.py against
 # the same literal in a file that never sees it.
-ROOT_REAL="$(cd "$HERE/../.." && pwd)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -886,20 +885,6 @@ grep -q "commits behind oldtrunk" "$WORK/m.out" \
   || bad "the freshness line landed above the usage text, where it gets scrolled past"
 BOARD_NO_FRESHNESS="" python3 "$HERE/fixtures/freshness.py" "$BOARD" "$GITREPO" newtrunk --through-main 2>&1 \
   | grep -q "commits behind" && bad "a fresh gap warned on the error path" || ok "and a fresh CLI stays quiet there too"
-
-# One list of settled states, spelled in board.py and again in the migration's
-# WHERE clause. Nothing compared them, and a card state added to one and not
-# the other would show closed reports in his inbox or hide open ones.
-SQL="$ROOT_REAL/server/board/supabase/migrations/20260907000100_reports_from_people.sql"
-PY_SETTLED=$(python3 -c "
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location('board', '$BOARD')
-m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-print(','.join(sorted(m.SETTLED)))")
-SQL_SETTLED=$(grep -o "state not in ([^)]*)" "$SQL" | tr -d "'" | sed "s/state not in (//;s/)//;s/ //g" | tr ',' '\n' | sort | paste -sd, -)
-[ "$PY_SETTLED" = "$SQL_SETTLED" ] \
-  && ok "board.py and the view agree on which states are settled" \
-  || bad "settled states differ: board.py has $PY_SETTLED, the view has $SQL_SETTLED"
 
 echo "what a session notices is a notice, not a card"
 # 2026-09-20: 547 cards in 17 days, 145 of the 203 open ones filed by sessions

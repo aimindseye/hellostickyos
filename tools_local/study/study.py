@@ -159,13 +159,8 @@ def slug(name):
     are different decks, and giving them the same directory would silently wire
     one deck's reviews to the other's cards.
 
-    MUST match bridge/decks.py slugify(). Both put decks in /study/<slug>/ on
-    the same card, and a reader cannot tell which route a folder arrived by, so
-    where the two disagree the same deck lands in two directories and is
-    studied twice with two separate histories. They had drifted: this capped at
-    31 where the service caps at 40, and this reduced every name without Latin
-    letters to the single directory "deck", so two Chinese decks shared one
-    folder and one review log.
+    Keep existing names stable so reinstalling a deck finds its review history.
+    Include a hash for long names and names without Latin letters.
     """
     import hashlib
     import re

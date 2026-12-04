@@ -109,7 +109,7 @@ the account was reconnected. Press SYNC and pair again.
   the app; deleting `.bridge` alone unpairs it. The account icon on the queue
   does the whole reset from the reader itself -- it removes the folder and, when
   online, tells the service to forget this reader too.
-- The service: [read-bridge source and configuration](../../server/read-bridge/README.md).
+- The service: [read-bridge source and configuration](https://github.com/aimindseye/hellostickyos/blob/1f74d4b93de8081de08bd06f7aae48ebb66d1fdb/server/read-bridge/README.md).
 
 ### The two token columns are the bridge's rule, not the device's
 
