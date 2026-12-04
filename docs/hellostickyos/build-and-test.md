@@ -25,6 +25,8 @@ The **HelloStickyOS CI / Build Sticky firmware** check runs on pull requests to 
 
 Run the workflow manually from the **HelloStickyOS CI** entry in the repository's **Actions** tab.
 
+To package a tested firmware binary for GitHub Releases, see [Publish a HelloStickyOS release](publishing.md).
+
 ## Update an existing test device
 
 Use the verified serial port and an existing Sticky installation with the matching partition layout. After the build succeeds, flash the application image at offset `0x10000`. The port below is an example. Replace it with the device shown on your computer.

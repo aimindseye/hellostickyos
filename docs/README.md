@@ -5,6 +5,7 @@
 - [SD card setup](hellostickyos/sd-card.md) for books, decks, lessons, dictionaries, fonts, and PET artwork.
 - [Build and device testing](hellostickyos/build-and-test.md) for building, updating, and checking the firmware.
 - [Release notes](hellostickyos/release-notes.md) and [change log](../CHANGELOG.md) for version history.
+- [Publishing HelloStickyOS](hellostickyos/publishing.md) for maintainers.
 - [Security policy](../SECURITY.md) for reporting a vulnerability.
 
 For inherited CrossNext, CrossPlay, and CrossPoint engineering material, see the [reference index at v1.0.0](https://github.com/aimindseye/hellostickyos/blob/v1.0.0/docs/README.md) and [project credits](../CREDITS.md).
