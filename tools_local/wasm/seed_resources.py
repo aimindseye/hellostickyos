@@ -3,7 +3,6 @@ import importlib.util
 import json
 from pathlib import Path
 import shutil
-import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE = ROOT / "tools_local/wasm/sdcard"
@@ -53,8 +52,6 @@ def prepare():
     spec = importlib.util.spec_from_file_location("app_resources", ROOT / "tools_local/build_app_resources.py")
     apps = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(apps)
-    # Artwork builders share sibling helpers when loaded through this entry point.
-    sys.path.insert(0, str(ROOT / "tools_local/quest"))
     apps.build(card / "apps")
     inventory = {"format": 1, "apps": list(apps.APPS), "fonts": sorted(p.name for p in (card / "fonts").iterdir() if p.is_dir()),
                  "dictionaries": sorted(p.name for p in (card / "dictionaries").iterdir() if p.is_dir()),

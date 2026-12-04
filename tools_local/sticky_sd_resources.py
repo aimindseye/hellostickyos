@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Build CrossNext-Sticky-Resources.zip: the microSD content a Sticky needs.
+"""Build a HelloStickyOS microSD resource ZIP from a pinned CrossNext release.
 
     python tools_local/sticky_sd_resources.py <output.zip> [--cache DIR]
 
-PET, Reading Quest and The Intercept read their artwork from /apps/ on the
+PET and The Intercept read their artwork from /apps/ on the
 card, and every reader font (Noto Serif included, since 2.0) lives in /fonts/.
 That artwork is built from masters this repository does not carry, so the pack
 is assembled from upstream CrossNext's published resources, pinned by version
 and SHA-256 below. Kept from it:
 
-- apps/                PET (pet-v2), Reading Quest (reading-adventure-v2), The Intercept
+- apps/                PET (pet-v2) and The Intercept
 - fonts/               reader fonts, minus the large CJK families
 - languages/fonts/     UI fallback fonts for non-Latin scripts (Arabic, Hebrew, Thai, CJK)
 - languages/keyboards/ extra microSD keyboard layouts
@@ -38,19 +38,19 @@ UPSTREAM_URL = ("https://github.com/manuelx900/CrossNext/releases/download/"
                 f"{UPSTREAM_VERSION}/CrossNext-Resources.zip")
 UPSTREAM_SHA256 = "a830be351ed9d4c24126e76a7e85c452f09d34aa4cd551c64b6c1ef815a1ad2a"
 
-KEEP_PREFIXES = ("apps/", "fonts/", "languages/fonts/", "languages/keyboards/", "licenses/")
+KEEP_PREFIXES = ("apps/pet-v2/", "apps/intercept/", "fonts/", "languages/fonts/",
+                 "languages/keyboards/", "licenses/")
 KEEP_FILES = ("THIRD-PARTY-NOTICES.txt", "SOURCES.json")
 DROP_FONTS = ("fonts/Noto Serif JP/", "fonts/Noto Serif SC/", "fonts/Noto Serif TC/")
 REQUIRED = (
     "apps/pet-v2/graphics.bin", "apps/pet-v2/home.bin", "apps/pet-v2/habitat.bin",
     "apps/pet-v2/breathing.bin", "apps/pet-v2/farewell.bin", "apps/pet-v2/collection.bin",
-    "apps/reading-adventure-v2/graphics.bin", "apps/reading-adventure-v2/story.bin",
     "apps/intercept/graphics.bin",
     "fonts/Noto Serif/Noto Serif_14.cpfont",
     "languages/fonts/Interface_10.cpfont",
 )
 
-README = f"""CROSSNEXT FOR SEEED RETERMINAL STICKY - MICROSD RESOURCES
+README = f"""HELLOSTICKYOS - MICROSD RESOURCES
 (from CrossNext {UPSTREAM_VERSION} resources)
 
 TIENG VIET
@@ -59,8 +59,8 @@ Giai nen file ZIP nay va chep thu muc "apps", "fonts" va "languages" vao THU MUC
 GOC cua the nho microSD (ket qua la /apps/..., /fonts/..., /languages/fonts/...,
 /languages/keyboards/... tren the), roi khoi dong lai Sticky.
 
-- apps/pet-v2, apps/reading-adventure-v2, apps/intercept: hinh anh cho Thu cung
-  (PET), Reading Quest va The Intercept. Thieu thu muc nay, cac app bao thieu
+- apps/pet-v2, apps/intercept: hinh anh cho Thu cung (PET) va The Intercept.
+  Thieu thu muc nay, cac app bao thieu
   tai nguyen.
 - fonts/: phong chu doc sach, gom Noto Serif (tu ban 2.0 khong con nam trong
   firmware). Thieu thu muc nay, sach chi hien bang phong chu giao dien.
@@ -79,7 +79,7 @@ Extract this ZIP and copy the "apps", "fonts" and "languages" folders to the
 ROOT of the microSD card (giving /apps/..., /fonts/..., /languages/fonts/...,
 /languages/keyboards/... on the card), then restart.
 
-- apps/: artwork for PET, Reading Quest and The Intercept. Without it those apps
+- apps/: artwork for PET and The Intercept. Without it those apps
   report missing resources.
 - fonts/: reader fonts, including Noto Serif (no longer built into the firmware
   since 2.0). Without it books render in the interface font.
@@ -161,8 +161,6 @@ PACKS = (
     # id, card folder (inside the upstream zip), English name, Vietnamese name, English blurb, Vietnamese blurb
     ("pet", "apps/pet-v2/", "PET RESOURCES", "Tài nguyên Thú cưng",
      "Artwork the PET app needs", "Hình ảnh cần cho app Thú cưng (PET)"),
-    ("quest", "apps/reading-adventure-v2/", "READING QUEST RESOURCES", "Tài nguyên Reading Quest",
-     "Artwork Reading Quest needs", "Hình ảnh cần cho Reading Quest"),
     ("intercept", "apps/intercept/", "THE INTERCEPT RESOURCES", "Tài nguyên The Intercept",
      "Artwork The Intercept needs", "Hình ảnh cần cho The Intercept"),
 )
